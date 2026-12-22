@@ -79,11 +79,11 @@
 .cl{border:0;border-radius:28px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:88vh;overflow:auto;margin:max(16px,6vh) auto auto;background:var(--card);color:var(--cink);font:17px/1.4 "Baloo 2",system-ui,sans-serif;box-shadow:0 12px 40px #0006}
 .cl::backdrop{background:#1d1140cc}.cl h2{margin:0 0 6px;font-size:28px;line-height:1.1}.cl h3{margin:16px 0 4px;font-size:19px}.cl p{margin:6px 0}
 .cl .small{color:var(--soft);font-size:15px}
-.cl button{border:0;cursor:pointer;border-radius:16px;padding:6px 18px;min-height:46px;margin:4px 4px 0 0;font:800 18px "Baloo 2",sans-serif;background:#ece9ff;color:#2b1d6b}.cl button.or{background:var(--gold);color:#5a3b00}
+#clX{position:sticky;top:0;z-index:1;float:right;display:grid;place-items:center;width:46px;height:46px;margin:-6px -6px 0 10px;padding:0;border:0;border-radius:50%;background:#ece9ff;color:#2b1d6b;cursor:pointer;box-shadow:0 2px 8px #0003}#clX:hover{background:#d9d3ff}
 .cl button:focus-visible{outline:3px solid var(--cink);outline-offset:2px}.cl ol{margin:0;padding-left:26px}.cl li span{float:right;font-weight:800}.cl li.me{font-weight:800;text-decoration:underline}.cl li.none{list-style:none;margin-left:-26px}`;
     document.head.append(st);
     const dc = document.createElement('dialog'); dc.className = 'cl'; dc.id = 'clC'; dc.setAttribute('aria-labelledby', 'clCt');
-    dc.innerHTML = `<h2 id="clCt">🌍 Classement des cousins</h2><p class="small" id="clMoi"></p><button type="button" class="or" id="clX">Fermer</button><div id="clL"></div>`;
+    dc.innerHTML = `<button type="button" id="clX" aria-label="Fermer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button><h2 id="clCt">🌍 Classement des cousins</h2><p class="small" id="clMoi"></p><div id="clL"></div>`;
     document.body.append(dc);
     const $ = i => document.getElementById(i);
     const b = document.createElement('button'); b.type = 'button'; b.id = 'clB';
@@ -100,6 +100,11 @@
       } catch(e){ L.textContent = 'Classement pas joignable pour l\'instant.'; }
     };
     b.onclick = voir; $('clX').onclick = () => dc.close();
+    // un clic à côté de la fenêtre la ferme (il faut appuyer et relâcher dehors)
+    const dehors = e => { const c = dc.getBoundingClientRect(); return e.target === dc && (e.clientX < c.left || e.clientX > c.right || e.clientY < c.top || e.clientY > c.bottom); };
+    let appui = false;
+    dc.addEventListener('pointerdown', e => { appui = dehors(e); });
+    dc.addEventListener('click', e => { if (appui && dehors(e)) dc.close(); appui = false; });
   }
   const go = () => document.getElementById('nom') ? menuPret() : jeuPret();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
