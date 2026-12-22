@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nahil World</title>
-<meta name="claude:search" content="Le menu d'accueil de Nahil World, une petite appli de mini-jeux pour enfant. En haut, l'icône de l'appli avec un héros aux cheveux bleus, une planète verte et sept boules de cristal. Des onglets rangent les jeux (jeux revisités, jeux inventés, top 5) avec une carte illustrée et un bouton Jouer pour chacun : échecs, palet, blocs, foot, karts et d'autres. Comme l'écran d'accueil d'une console de jeux.">
+<meta name="claude:search" content="Le menu d'accueil de Nahil World, une petite appli de mini-jeux pour enfant. En haut, l'icône de l'appli avec un héros aux cheveux bleus, une planète verte et sept boules de cristal. Des onglets rangent les jeux (jeux revisités, jeux inventés, top 5) avec une carte illustrée et un bouton Jouer pour chacun ; le jeu s'ouvre dans la page, avec un bouton pour revenir à l'accueil : échecs, palet, blocs, foot, karts et d'autres. Comme l'écran d'accueil d'une console de jeux.">
 <meta name="theme-color" content="#5b6cff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -69,6 +69,18 @@ a.card:focus-visible{outline:4px solid var(--gold);outline-offset:4px}
   border-radius:16px;padding:8px 22px;min-height:44px;box-shadow:0 4px 0 #c99a00}
 .soon .play{background:#d9d4f5;color:#5d55a0;box-shadow:0 4px 0 #b3abe6}
 .soon{cursor:pointer}
+/* jeu ouvert dans la page, avec le bouton retour */
+#partie{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#1d1f5e}
+#partie[hidden]{display:none}
+#partie .haut{flex:none;display:flex;align-items:center;gap:12px;padding:6px 10px;background:#1b1150;color:#fff}
+#partie .haut b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#retour{flex:none;min-height:44px;font:700 16px/1.1 "Baloo 2",system-ui,sans-serif;background:var(--gold);color:#2b1d6b;border:0;border-radius:14px;padding:6px 14px;cursor:pointer}
+#retour:focus-visible{outline:3px solid #fff}
+#scene{flex:1;min-height:0;position:relative}
+#scene iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#scene .cadre{width:100%;height:100%}
+#scene .secours{padding:32px 16px;text-align:center;color:#fff}
+#scene .secours a{color:#ffd43b;font-weight:700}
 @media(prefers-reduced-motion:reduce){.cloud,.logo{animation:none}a.card{transition:none}}
 </style>
 </head>
@@ -195,7 +207,7 @@ const cats=[
 ];
 const card=g=>{
   const inner=`${g.pic?`<div class="pic">${pics[g.pic]}</div>`:''}<div class="txt"><h2>${g.name}</h2><p>${g.desc}</p><span class="play">${g.url?'▶ Jouer':'⏳ Bientôt'}</span></div>`;
-  return g.url?`<a class="card" href="${g.url}" target="_blank" rel="noopener">${inner}</a>`:`<div class="card soon" aria-disabled="true">${inner}</div>`;
+  return g.url?`<a class="card" href="${g.url}">${inner}</a>`:`<div class="card soon" aria-disabled="true">${inner}</div>`;
 };
 const empty=`<div class="empty"><h2>💡 Pas encore de jeu inventé</h2><p>Raconte-moi une idée de jeu qui n'existe nulle part, et on le fabrique ensemble !</p></div>`;
 const tabs=document.getElementById('tabs'),list=document.getElementById('games'),info=document.getElementById('info');
@@ -305,6 +317,46 @@ const cherche=(async()=>{
 })().catch(()=>null);
 // Demande dès l'arrivée si le prénom peut être gardé ; sinon seulement quand on touche un jeu.
 cherche.then(ok=>{if(ok&&!me)ask()});
+}
+</script>
+<div id="partie" role="dialog" aria-modal="true" aria-labelledby="partieNom" hidden>
+  <div class="haut"><button type="button" id="retour">🏠 Retour sur la page d'accueil</button><b id="partieNom"></b></div>
+  <div id="scene"></div>
+</div>
+<script>
+/* Chaque jeu s'ouvre dans cette page, sous une barre avec le bouton retour.
+   Site GitHub : le jeu (jeux/xxx.html) est dans un cadre. claude.ai : le jeu est un autre artefact, montré avec "embed". */
+{
+const partie=document.getElementById('partie'),scene=document.getElementById('scene'),main=document.querySelector('main');
+let embed=null,rendu=null,embedKo=false,tour=0,carte=null;
+const attendEmbed=(async()=>{for(let i=0;i<8&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,150));if(window.claude&&window.claude.use)embed=await window.claude.use('embed')})().catch(()=>{});
+const ferme=()=>{if(partie.hidden)return;tour++;try{if(rendu)rendu.remove()}catch(e){}rendu=null;scene.textContent='';partie.hidden=true;main.inert=false;document.documentElement.style.overflow='';if(carte)carte.focus({preventScroll:true})};
+const secours=url=>{embedKo=true;try{if(rendu)rendu.remove()}catch(e){}rendu=null;scene.innerHTML='<p class="secours">Ce jeu ne peut pas s\'afficher ici.<br><a>▶ Ouvrir le jeu</a></p>';scene.querySelector('a').href=url};
+const ouvre=async(url,nom)=>{
+  const t=++tour;document.getElementById('partieNom').textContent=nom;scene.textContent='';partie.hidden=false;main.inert=true;document.documentElement.style.overflow='hidden';
+  if(!/^https?:/.test(url)){
+    history.pushState({jeu:1},'');
+    const f=document.createElement('iframe');f.title=nom;f.allow='autoplay; fullscreen';f.src=url;f.onload=()=>{try{f.contentWindow.focus()}catch(e){}};scene.append(f);return;
+  }
+  document.getElementById('retour').focus();
+  const c=document.createElement('div');c.className='cadre';c.title=nom;scene.append(c);
+  try{
+    await attendEmbed;if(t!==tour)return;
+    if(!embed||!embed.render)return secours(url);
+    const r=await embed.render(c,{server:'Artifacts',tool:'render_artifact',input:{slug:url}});
+    if(t!==tour){r.remove();return}
+    rendu=r;const voir=s=>{if(t===tour&&(s==='blocked'||s==='fallback'))secours(url)};
+    r.onStatus(e=>voir(e.status));voir(r.status);
+  }catch(e){if(t===tour)secours(url)}
+};
+if(history.state&&history.state.jeu)history.replaceState(null,'');
+addEventListener('popstate',ferme);
+document.getElementById('retour').addEventListener('click',()=>{if(history.state&&history.state.jeu)history.back();else ferme()});
+document.getElementById('games').addEventListener('click',e=>{
+  const a=e.target.closest('a.card');if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  const url=a.getAttribute('href');if(embedKo&&/^https?:/.test(url))return;
+  e.preventDefault();carte=a;ouvre(url,a.querySelector('h2').textContent);
+});
 }
 </script>
 </body>
