@@ -71,7 +71,9 @@
   /* ---------- dans le menu ---------- */
   function menuPret(){
     const st = document.createElement('style');
-    st.textContent = `.cl{border:0;border-radius:28px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:88vh;overflow:auto;margin:max(16px,6vh) auto auto;background:var(--card);color:var(--cink);font:17px/1.4 "Baloo 2",system-ui,sans-serif;box-shadow:0 12px 40px #0006}
+    st.textContent = `#clB{display:flex;align-items:center;gap:14px;margin:12px auto 18px;padding:8px 24px 8px 16px;border:3px solid #fff;border-radius:22px;background:linear-gradient(#e0306f,#b81d58);color:#fff;font:800 21px/1.1 "Baloo 2",system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 6px 0 #7a1140,0 12px 22px #0004;transition:transform .1s,box-shadow .1s}
+#clB svg{flex:none}#clB:hover{filter:brightness(1.07)}#clB:active{transform:translateY(5px);box-shadow:0 1px 0 #7a1140}#clB:focus-visible{outline:4px solid var(--gold);outline-offset:4px}
+.cl{border:0;border-radius:28px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:88vh;overflow:auto;margin:max(16px,6vh) auto auto;background:var(--card);color:var(--cink);font:17px/1.4 "Baloo 2",system-ui,sans-serif;box-shadow:0 12px 40px #0006}
 .cl::backdrop{background:#1d1140cc}.cl h2{margin:0 0 6px;font-size:28px;line-height:1.1}.cl h3{margin:16px 0 4px;font-size:19px}.cl p{margin:6px 0}
 .cl .small{color:var(--soft);font-size:15px}
 .cl button{border:0;cursor:pointer;border-radius:16px;padding:6px 18px;min-height:46px;margin:4px 4px 0 0;font:800 18px "Baloo 2",sans-serif;background:#ece9ff;color:#2b1d6b}.cl button.or{background:var(--gold);color:#5a3b00}
@@ -81,7 +83,9 @@
     dc.innerHTML = `<h2 id="clCt">🌍 Classement des cousins</h2><p class="small" id="clMoi"></p><button type="button" class="or" id="clX">Fermer</button><div id="clL"></div>`;
     document.body.append(dc);
     const $ = i => document.getElementById(i);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'who'; b.id = 'clB'; b.textContent = '🌍 Classement des cousins';
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'clB';
+    // podium dessiné : argent, or avec une étoile, bronze
+    b.innerHTML = `<svg viewBox="0 0 64 52" width="58" height="47" aria-hidden="true"><path d="M32 1l3.6 7.3 8 1.2-5.8 5.6 1.4 8L32 19.3l-7.2 3.8 1.4-8L20.4 9.5l8-1.200z" fill="#ffd43b" stroke="#7a1140" stroke-width="2" stroke-linejoin="round"/><g stroke="#7a1140" stroke-width="2" stroke-linejoin="round"><path d="M3 35h19v16H3z" fill="#dfe6f5"/><path d="M42 40h19v11H42z" fill="#f0a35e"/><path d="M22 27h20v24H22z" fill="#ffd43b"/></g><g fill="#7a1140" font-family="Baloo 2,sans-serif" font-weight="800" text-anchor="middle"><text x="32" y="44" font-size="16">1</text><text x="12.5" y="48" font-size="13">2</text><text x="51.5" y="50" font-size="11">3</text></g></svg><span>Classement<br>des cousins</span>`;
     document.querySelector('.hero h1').after(b);
     const voir = async () => {
       const s = prenom(), L = $('clL'); $('clMoi').textContent = s ? 'Tes cousins te voient sous le prénom : ' + s : 'Mets ton prénom dans le menu pour être dans le classement.';
