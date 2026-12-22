@@ -103,7 +103,7 @@
     b.onclick = voir; $('clX').onclick = () => dc.close();
     // prévient, dans la fenêtre du prénom, que les cousins le verront
     const info = document.createElement('p'); info.textContent = '🌍 Tes cousins verront ton prénom et tes meilleurs scores dans le classement.';
-    document.getElementById('nom').append(info);
+    info.style.marginTop = '16px'; document.getElementById('nom').append(info);
   }
   const go = () => document.getElementById('nom') ? menuPret() : jeuPret();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
