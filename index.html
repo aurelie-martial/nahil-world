@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nahil World</title>
-<meta name="claude:search" content="Le menu d'accueil de Nahil World, une petite appli de mini-jeux pour enfant. En haut, une barre de recherche et l'icône de l'appli avec un héros aux cheveux bleus, une planète verte et sept boules de cristal. Des onglets rangent les jeux (jeux revisités, jeux inventés, bientôt) avec une carte illustrée et un bouton Jouer pour chacun : échecs, palet, blocs, foot, parcours, karts et d'autres. Comme l'écran d'accueil d'une console de jeux.">
+<meta name="claude:search" content="Le menu d'accueil de Nahil World, une petite appli de mini-jeux pour enfant. En haut, l'icône de l'appli avec un héros aux cheveux bleus, une planète verte et sept boules de cristal. Des onglets rangent les jeux (jeux revisités, jeux inventés, top 5) avec une carte illustrée et un bouton Jouer pour chacun : échecs, palet, blocs, foot, karts et d'autres. Comme l'écran d'accueil d'une console de jeux.">
 <meta name="theme-color" content="#5b6cff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -36,12 +36,6 @@ body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.5 "Baloo 2",system-u
 @keyframes drift{from{transform:translateX(-30vw)}to{transform:translateX(130vw)}}
 .dot{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.7}
 main{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 40px}
-.search{display:flex;align-items:center;gap:10px;max-width:560px;margin:0 auto 22px;background:#fff;border-radius:999px;
-  padding:4px 8px 4px 18px;box-shadow:0 6px 0 #0002,0 10px 24px #0003}
-.search span{font-size:20px}
-.search input{flex:1;border:0;outline:0;background:transparent;font:700 18px "Baloo 2",sans-serif;color:#2b1d6b;min-height:48px;color-scheme:light}
-.search input::placeholder{color:#8a80c9}
-.search:focus-within{box-shadow:0 0 0 4px var(--gold),0 10px 24px #0003}
 .hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
 .logo{width:clamp(150px,34vw,220px);aspect-ratio:1;border-radius:22%;overflow:hidden;
   box-shadow:0 14px 0 #0002,0 18px 40px #0004;animation:float 4s ease-in-out infinite}
@@ -49,7 +43,8 @@ main{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:clamp(20
 @keyframes float{50%{transform:translateY(-8px)}}
 h1{margin:14px 0 0;font-size:clamp(38px,8vw,52px);line-height:1.05;font-weight:800;text-shadow:0 3px 0 #0003}
 h1 b{color:var(--gold)}
-.hi{margin:0;font-size:20px;font-weight:700;opacity:.95}
+.hi .hi2{display:block}.hi .who{margin:0 0 0 12px;vertical-align:middle;text-shadow:none}.hi .hi2{font-size:.6em;margin-top:4px}
+.hi{margin:0 0 18px;font-size:clamp(28px,6vw,42px);line-height:1.15;font-weight:800;text-shadow:0 3px 0 #0003;text-wrap:balance}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:26px}
 .tab{font:800 18px "Baloo 2",sans-serif;border:0;border-radius:999px;padding:8px 18px;min-height:48px;cursor:pointer;
   background:#ffffff2e;color:#fff;box-shadow:inset 0 0 0 2px #ffffff55}
@@ -73,38 +68,30 @@ a.card:focus-visible{outline:4px solid var(--gold);outline-offset:4px}
   border-radius:16px;padding:8px 22px;min-height:44px;box-shadow:0 4px 0 #c99a00}
 .soon .play{background:#d9d4f5;color:#5d55a0;box-shadow:0 4px 0 #b3abe6}
 .soon{cursor:pointer}
-.tip{margin:36px auto 0;max-width:640px;background:#ffffff22;border:2px dashed #ffffff66;border-radius:22px;padding:14px 20px;font-size:16px}
-.tip h3{margin:0 0 4px;font-size:20px;color:var(--gold)}
-.tip p{margin:2px 0}
 @media(prefers-reduced-motion:reduce){.cloud,.logo{animation:none}a.card{transition:none}}
 </style>
 </head>
 <body>
 <div class="sky" id="sky"></div>
 <main>
-  <label class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="Recherche un jeu…" aria-label="Recherche un jeu" autocomplete="off"></label>
   <section class="hero">
+    <p class="hi"><span class="hi1">Salut !</span><span class="hi2">À quoi on joue aujourd'hui ? 🎮</span></p>
     <div class="logo" aria-hidden="true"><svg viewBox="10 10 240 240" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="i-sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#a259ff"/></linearGradient><radialGradient id="i-ball" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="#9ff3ff"/><stop offset="1" stop-color="#1f6fff"/></radialGradient><clipPath id="i-c"><rect x="10" y="10" width="240" height="240"/></clipPath><polygon id="i-st" points="0,-2.4 0.7,-0.7 2.4,-0.7 1,0.4 1.5,2.2 0,1.1 -1.5,2.2 -1,0.4 -2.4,-0.7 -0.7,-0.7" fill="#ffd23f" stroke="#c98a00" stroke-width="0.3"/></defs><rect x="10" y="10" width="240" height="240" fill="url(#i-sk)"/><circle cx="130" cy="200" r="80" fill="#3ecf5a" clip-path="url(#i-c)"/><g stroke="#fff" stroke-width="1.5"><circle cx="40" cy="78" r="13" fill="url(#i-ball)"/><circle cx="62" cy="52" r="13" fill="url(#i-ball)"/><circle cx="94" cy="36" r="13" fill="url(#i-ball)"/><circle cx="130" cy="30" r="13" fill="url(#i-ball)"/><circle cx="166" cy="36" r="13" fill="url(#i-ball)"/><circle cx="198" cy="52" r="13" fill="url(#i-ball)"/><circle cx="220" cy="78" r="13" fill="url(#i-ball)"/></g><use href="#i-st" x="40" y="78"/><use href="#i-st" x="58" y="52"/><use href="#i-st" x="66" y="52"/><use href="#i-st" x="94" y="32"/><use href="#i-st" x="90" y="39"/><use href="#i-st" x="98" y="39"/><use href="#i-st" x="126" y="26"/><use href="#i-st" x="134" y="26"/><use href="#i-st" x="126" y="34"/><use href="#i-st" x="134" y="34"/><use href="#i-st" x="162" y="32"/><use href="#i-st" x="170" y="32"/><use href="#i-st" x="162" y="40"/><use href="#i-st" x="170" y="40"/><use href="#i-st" x="166" y="36"/><use href="#i-st" x="193" y="49"/><use href="#i-st" x="198" y="49"/><use href="#i-st" x="203" y="49"/><use href="#i-st" x="193" y="55"/><use href="#i-st" x="198" y="55"/><use href="#i-st" x="203" y="55"/><use href="#i-st" x="220" y="78"/><use href="#i-st" x="220" y="72.5"/><use href="#i-st" x="225" y="75"/><use href="#i-st" x="225" y="81"/><use href="#i-st" x="220" y="83.5"/><use href="#i-st" x="215" y="81"/><use href="#i-st" x="215" y="75"/><line x1="122" y1="146" x2="118" y2="164" stroke="#222" stroke-width="8" stroke-linecap="round"/><line x1="138" y1="146" x2="142" y2="164" stroke="#222" stroke-width="8" stroke-linecap="round"/><ellipse cx="114" cy="167" rx="8" ry="4" fill="#222"/><ellipse cx="146" cy="167" rx="8" ry="4" fill="#222"/><polygon points="108,92 112,66 122,84 130,58 138,84 148,66 152,92" fill="#2b4cff" stroke="#222" stroke-width="3"/><circle cx="130" cy="100" r="18" fill="#ffd9b3" stroke="#222" stroke-width="3"/><rect x="112" y="88" width="36" height="6" fill="#ff3b3b"/><circle cx="124" cy="102" r="2.5" fill="#222"/><circle cx="136" cy="102" r="2.5" fill="#222"/><path d="M124 109 q6 5 12 0" stroke="#222" stroke-width="2" fill="none"/><rect x="115" y="118" width="30" height="30" rx="6" fill="#ff3b3b" stroke="#222" stroke-width="3"/><polygon points="130,123 132.5,130 140,130 134,134.5 136,142 130,137.5 124,142 126,134.5 120,130 127.5,130" fill="#ffd23f"/><line x1="115" y1="124" x2="98" y2="110" stroke="#222" stroke-width="7" stroke-linecap="round"/><line x1="145" y1="124" x2="162" y2="110" stroke="#222" stroke-width="7" stroke-linecap="round"/><text x="130" y="198" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="28" fill="#fff" stroke="#222" stroke-width="2">NAHIL</text><text x="130" y="227" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="26" fill="#ffd23f" stroke="#222" stroke-width="2">WORLD</text></svg>
 </div>
     <h1>Nahil <b>World</b></h1>
-    <p class="hi">Salut ! À quoi on joue aujourd'hui ? 🎮</p>
   </section>
 
   <nav class="tabs" id="tabs" role="tablist" aria-label="Catégories de jeux"></nav>
   <p class="info" id="info"></p>
   <section class="grid" id="games"></section>
 
-  <section class="tip">
-    <h3>📱 Mettre Nahil World sur l'écran d'accueil</h3>
-    <p><b>iPhone / iPad :</b> ouvre cette page dans Safari, touche le bouton Partager (le carré avec la flèche), puis « Sur l'écran d'accueil ».</p>
-    <p><b>Android :</b> ouvre la page dans Chrome, touche les trois petits points ⋮, puis « Ajouter à l'écran d'accueil ».</p>
-  </section>
 </main>
 <script>
 {
 const pics={
 toupies:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#5f3dc4"/><circle cx="160" cy="100" r="86" fill="#343a40"/><circle cx="160" cy="100" r="78" fill="#ced4da"/><circle cx="160" cy="100" r="50" fill="none" stroke="#fff6" stroke-width="2"/>${[[120,80,'#ff6b6b','#4dabf7',22],[200,118,'#ffe066','#f03e8c',26],[150,140,'#b197fc','#4dabf7',16]].map(([x,y,c,t,r])=>`<g><ellipse cx="${x+4}" cy="${y+7}" rx="${r}" ry="${r*.9}" fill="#0004"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${t}" stroke-width="4"/><path d="M${x} ${y}L${x+r} ${y}A${r} ${r} 0 0 1 ${x} ${y+r}Z" fill="#fff6"/><circle cx="${x}" cy="${y}" r="${r*.38}" fill="#ffd43b"/></g>`).join('')}<g fill="#ffd43b"><circle cx="160" cy="100" r="3"/></g><path d="M158 86l6 -10M170 98l10 -4" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`,
 vie:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="vieS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4dabf7"/><stop offset="1" stop-color="#b197fc"/></linearGradient><radialGradient id="vieG" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#74c0fc"/><stop offset="1" stop-color="#1864ab"/></radialGradient></defs><rect width="320" height="200" fill="url(#vieS)"/><circle cx="160" cy="108" r="66" fill="url(#vieG)"/><path d="M118 70c14-8 30-6 36 6s-6 22-18 22-12 14-26 10-6-30 8-38zM176 120c14-4 30 2 32 14s-14 22-28 18-18-28-4-32zM186 60c10-2 22 4 20 12s-16 6-20 0z" fill="#51cf66"/><g fill="#fff" opacity=".9"><circle cx="40" cy="40" r="14"/><circle cx="58" cy="34" r="18"/><circle cx="78" cy="42" r="12"/><circle cx="250" cy="30" r="12"/><circle cx="268" cy="24" r="16"/><circle cx="286" cy="32" r="11"/></g><g><circle cx="70" cy="150" r="10" fill="#f1c27d"/><rect x="62" y="160" width="16" height="26" rx="6" fill="#e03131"/><circle cx="250" cy="146" r="12" fill="#d6a06b"/><rect x="240" y="158" width="20" height="30" rx="7" fill="#1971c2"/><circle cx="276" cy="162" r="7" fill="#f6d3b3"/><rect x="270" y="169" width="12" height="17" rx="5" fill="#f08c00"/></g><text x="160" y="40" text-anchor="middle" font-size="30">🌍</text></svg>`,
+peche:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="80" fill="#74c0fc"/><rect y="80" width="320" height="120" fill="#1c7ed6"/><circle cx="270" cy="30" r="18" fill="#ffd43b"/><path d="M110 80h100l-14 18h-72z" fill="#c58b4c"/><circle cx="150" cy="56" r="10" fill="#f1c27d"/><path d="M140 52l4-12 4 8 4-10 4 9 4-7 1 12z" fill="#1971c2"/><rect x="140" y="50" width="20" height="3" fill="#e03131"/><rect x="142" y="66" width="16" height="14" rx="4" fill="#e03131"/><path d="M160 66L230 28" stroke="#8a5a2b" stroke-width="4"/><path d="M230 28v110" stroke="#fff" stroke-width="1.5"/><ellipse cx="230" cy="150" rx="26" ry="13" fill="#ffd43b"/><path d="M206 150l-14-10v20z" fill="#f08c00"/><circle cx="242" cy="146" r="4" fill="#fff"/><circle cx="243" cy="146" r="2" fill="#222"/><ellipse cx="70" cy="160" rx="18" ry="8" fill="#f783ac" opacity=".8"/><ellipse cx="100" cy="125" rx="14" ry="6" fill="#82c91e" opacity=".7"/><text x="285" y="185" font-size="22">⭐</text></svg>`,
 laby:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#c5b4fb"/><g fill="#5f3dc4"><rect width="320" height="16"/><rect y="184" width="320" height="16"/><rect width="16" height="200"/><rect x="304" width="16" height="200"/><rect x="48" y="16" width="16" height="120"/><rect x="96" y="64" width="120" height="16"/><rect x="144" y="120" width="16" height="64"/><rect x="200" y="120" width="104" height="16"/><rect x="250" y="40" width="16" height="50"/></g><circle cx="120" cy="40" r="11" fill="#4dabf7" stroke="#fff" stroke-width="2"/><circle cx="230" cy="160" r="11" fill="#4dabf7" stroke="#fff" stroke-width="2"/><circle cx="280" cy="100" r="11" fill="#4dabf7" stroke="#fff" stroke-width="2"/><circle cx="200" cy="40" r="16" fill="#9c36b5"/><circle cx="194" cy="37" r="4" fill="#fff"/><circle cx="206" cy="37" r="4" fill="#fff"/><path d="M188 30l9 4M212 30l-9 4" stroke="#222" stroke-width="2.5"/><circle cx="90" cy="140" r="12" fill="#f1c27d"/><path d="M78 136l4-14 4 9 4-11 4 10 4-8 2 14z" fill="#1971c2"/><rect x="78" y="133" width="24" height="4" fill="#e03131"/><rect x="80" y="152" width="20" height="18" rx="5" fill="#e03131"/></svg>`,
 memo:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#7b4fd6"/><g transform="rotate(-10 80 100)"><rect x="40" y="40" width="80" height="110" rx="12" fill="#fff"/><text x="80" y="112" text-anchor="middle" font-size="50">🥔</text></g><rect x="120" y="45" width="80" height="110" rx="12" fill="#845ef7" stroke="#ffd43b" stroke-width="4"/><text x="160" y="112" text-anchor="middle" font-size="36" fill="#ffd43b">★</text><g transform="rotate(10 240 100)"><rect x="200" y="40" width="80" height="110" rx="12" fill="#d3f9d8"/><text x="240" y="112" text-anchor="middle" font-size="50">🥔</text></g></svg>`,
 dojo:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="doS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74c0fc"/><stop offset="1" stop-color="#ffe3ec"/></linearGradient><radialGradient id="doB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#9ff3ff"/><stop offset="1" stop-color="#1f6fff"/></radialGradient></defs><rect width="320" height="200" fill="url(#doS)"/><path d="M20 170v-62h110v62z" fill="#f8e3c0"/><path d="M4 112l24-28h94l24 28z" fill="#c92a2a"/><rect y="168" width="320" height="32" fill="#40c057"/><circle cx="27" cy="119" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><circle cx="51" cy="73" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><circle cx="99" cy="41" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><circle cx="160" cy="30" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><circle cx="221" cy="41" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><circle cx="269" cy="73" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><circle cx="293" cy="119" r="12" fill="url(#doB)" stroke="#fff" stroke-width="1.5"/><g fill="none" stroke="#4dd7ff" stroke-width="5"><ellipse cx="160" cy="120" rx="44" ry="66" opacity=".7"/><ellipse cx="160" cy="120" rx="58" ry="80" opacity=".35"/></g><g stroke="#222" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M250 58v22M250 58h38v112" fill="none" stroke="#5c3a1a" stroke-width="8"/><rect x="230" y="78" width="40" height="78" rx="12" fill="#c92a2a"/><path d="M152 146l-8 28M168 146l8 28" stroke="#222" stroke-width="13"/><path d="M152 146l-8 24M168 146l8 24" stroke="#364fc7" stroke-width="8"/><path d="M144 116l-22 18M176 114l40-4" stroke="#222" stroke-width="12"/><path d="M144 116l-22 18M176 114l40-4" stroke="#ffd0a1" stroke-width="7"/><circle cx="122" cy="135" r="8" fill="#e03131"/><circle cx="219" cy="110" r="9" fill="#e03131"/><path d="M142 108h36l-4 40h-28z" fill="#e03131"/><path d="M140 90l-6-20 11 3-1-20 10 10 7-19 6 17 12-9-2 16 9 1-6 21z" fill="#2b4cff"/><circle cx="160" cy="90" r="17" fill="#ffd0a1"/><path d="M143 80h34v7h-34z" fill="#ff3b3b"/></g><circle cx="158" cy="93" r="2.6" fill="#1c3faa"/><circle cx="169" cy="93" r="2.6" fill="#1c3faa"/><path d="M158 99q6 5 11 0" fill="none" stroke="#222" stroke-width="2"/><path d="M160 117 162 122 168 123 163 126 165 131 160 129 155 131 157 126 152 123 158 122z" fill="#ffd43b"/><path d="M236 86 239 92 246 93 240 97 242 104 236 100 230 104 232 97 226 93 233 92z" fill="#ffd43b"/><path d="M214 81 216 85 221 86 217 89 218 94 214 91 210 94 211 89 207 86 212 85z" fill="#fff"/></svg>`,
@@ -123,12 +110,22 @@ palet:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect wid
 <rect x="34" y="72" width="10" height="56" rx="4" fill="#ffd43b"/><rect x="276" y="72" width="10" height="56" rx="4" fill="#ffd43b"/>
 <ellipse cx="185" cy="96" rx="13" ry="9" fill="#222"/><circle cx="100" cy="100" r="17" fill="#ff3b3b" stroke="#222" stroke-width="3"/><circle cx="100" cy="100" r="7" fill="#fff"/>
 <circle cx="230" cy="110" r="17" fill="#8a3ffc" stroke="#222" stroke-width="3"/><circle cx="230" cy="110" r="7" fill="#fff"/></svg>`,
+patate:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#2a1f6b"/>${Array.from({length:30},(_,i)=>`<circle cx="${(i*67)%320}" cy="${(i*41)%200}" r="${1+i%3}" fill="#fff" opacity=".7"/>`).join('')}
+<circle cx="160" cy="108" r="78" fill="#ffd43b" opacity=".15"/><g stroke="#222" stroke-width="3"><ellipse cx="160" cy="112" rx="56" ry="66" fill="#c98a4a"/>
+<circle cx="140" cy="100" r="10" fill="#fff"/><circle cx="180" cy="100" r="10" fill="#fff"/><path d="M140 132q20 16 40 0" fill="none"/>
+<path d="M126 54l10-22 12 14 12-20 12 20 12-14 10 22z" fill="#ffd43b"/></g><circle cx="142" cy="102" r="4" fill="#222"/><circle cx="182" cy="102" r="4" fill="#222"/>
+<circle cx="132" cy="80" r="4" fill="#a86d35"/><circle cx="188" cy="140" r="5" fill="#a86d35"/>
+${[[60,60],[260,70],[70,150],[255,150]].map(([x,y])=>`<polygon transform="translate(${x} ${y})" points="0,-12 3.5,-3.5 12,-3.5 5,2 7.5,11 0,5.5 -7.5,11 -5,2 -12,-3.5 -3.5,-3.5" fill="#ffd43b"/>`).join('')}</svg>`,
 saute:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#6f7bff"/>${[[40,170],[150,135],[230,95],[110,60],[210,25]].map(([x,y])=>`<g fill="#fff"><rect x="${x}" y="${y}" width="70" height="18" rx="9"/><circle cx="${x+25}" cy="${y+2}" r="12"/><circle cx="${x+48}" cy="${y+4}" r="9"/></g>`).join('')}
 <g stroke="#222" stroke-width="2.5" transform="translate(185 108)"><polygon points="-12,-12 -8,-26 -3,-15 0,-29 3,-15 8,-26 12,-12" fill="#2b4cff"/><circle cy="-6" r="10" fill="#ffd9b3"/><rect x="-11" y="-13" width="22" height="4" fill="#ff3b3b"/><rect x="-8" y="5" width="16" height="16" rx="4" fill="#ff3b3b"/><path d="M-8 8l-10-10M8 8l10-10" stroke-width="4" stroke-linecap="round"/></g>
 <g stroke="#222" stroke-width="2.5"><circle cx="60" cy="80" r="15" fill="#7dbf5a"/><path d="M44 74q-14-10-16 4M76 74q14-10 16 4" fill="#fff"/><path d="M53 86q7-5 14 0" fill="none"/></g></svg>`,
 tour:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#ff8fab"/><rect x="100" y="20" width="120" height="180" rx="12" fill="#ffe0ea"/>
 ${[[0,'#51cf66',10],[1,'#4dabf7',13],[2,'#cc5de8',16],[3,'#ffd43b',20]].map(([i,c,r])=>`<g transform="translate(160 ${172-i*42})" stroke="#222" stroke-width="2.5"><circle r="${r}" fill="${c}"/><circle cx="${-r/3}" cy="${-r/5}" r="${r/4}" fill="#fff"/><circle cx="${r/3}" cy="${-r/4}" r="${r/6}" fill="#fff"/><path d="M${-r/3} ${r/2.5}q${r/3} ${r/4} ${r/1.5} 0" fill="none"/></g>`).join('')}
 <path d="M144 28l6-14 10 9 10-9 6 14z" fill="#ffd43b" stroke="#222" stroke-width="2.5"/><text x="60" y="110" font-size="40" font-weight="800" fill="#fff" font-family="Baloo 2,sans-serif" text-anchor="middle">+</text><text x="260" y="110" font-size="40" font-weight="800" fill="#fff" font-family="Baloo 2,sans-serif" text-anchor="middle">=</text></svg>`,
+lave:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#ff5a1f"/><rect width="320" height="200" fill="#ffd43b" opacity=".25"/>${[[30,150],[100,170],[200,160],[280,180],[150,140]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" fill="#ffd43b"/>`).join('')}
+${[[40,40],[120,40],[200,40],[40,100],[200,100],[120,150],[240,150]].map(([x,y],i)=>`<rect x="${x}" y="${y}" width="66" height="40" rx="6" fill="${i==3?'#a0918a':'#d8cfc8'}" stroke="#6b5e57" stroke-width="3" ${i==3?'transform="rotate(8 73 120)"':''}/>`).join('')}
+<polygon transform="translate(233 60)" points="0,-12 3.5,-3.5 12,-3.5 5,2 7.5,11 0,5.5 -7.5,11 -5,2 -12,-3.5 -3.5,-3.5" fill="#ffd43b" stroke="#c99a00" stroke-width="1.5"/>
+<g stroke="#222" stroke-width="2.5" transform="translate(153 58)"><polygon points="-12,-12 -8,-26 -3,-15 0,-29 3,-15 8,-26 12,-12" fill="#2b4cff"/><circle cy="-6" r="10" fill="#ffd9b3"/><rect x="-11" y="-13" width="22" height="4" fill="#ff3b3b"/><rect x="-8" y="5" width="16" height="14" rx="4" fill="#ff3b3b"/></g></svg>`,
 kart:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#7b8cff"/><g fill="#fff"><ellipse cx="160" cy="150" rx="170" ry="55"/></g><ellipse cx="160" cy="150" rx="130" ry="34" fill="none" stroke="#ffd43b" stroke-width="4" stroke-dasharray="14 10"/>
 ${[[80,128,'#ff3b3b'],[170,150,'#c9d4ff'],[245,128,'#c98a4a']].map(([x,y,c])=>`<g transform="translate(${x} ${y})" stroke="#222" stroke-width="2.5"><rect x="-26" y="-10" width="52" height="20" rx="8" fill="${c}"/><circle cx="-16" cy="12" r="7" fill="#222"/><circle cx="16" cy="12" r="7" fill="#222"/><circle cy="-20" r="11" fill="${c=='#ff3b3b'?'#ffd9b3':c}"/></g>`).join('')}
 <polygon points="68,94 72,80 77,90 80,76 83,90 88,80 92,94" fill="#2b4cff" stroke="#222" stroke-width="2.5"/>
@@ -163,8 +160,8 @@ burger:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect wi
 <g transform="translate(160 150)"><rect x="-56" y="8" width="112" height="22" rx="10" fill="#d9822b"/><rect x="-60" y="-6" width="120" height="16" fill="#5c2e0e"/><rect x="-60" y="-10" width="120" height="6" fill="#ffd43b"/><rect x="-60" y="-16" width="120" height="7" fill="#51cf66"/><path d="M-60 -16a60 42 0 0 1 120 0z" fill="#f6a94b"/><g fill="#fff8e1"><rect x="-26" y="-40" width="8" height="5"/><rect x="4" y="-46" width="8" height="5"/><rect x="26" y="-32" width="8" height="5"/></g></g>
 <text x="270" y="150" font-size="44" text-anchor="middle">💰</text><text x="50" y="160" font-size="40" text-anchor="middle">✨</text><text x="160" y="42" font-size="30" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" fill="#e64980">NAHIL BURGER</text></svg>`,
 jardin:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#6cc160"/><rect y="0" width="320" height="44" fill="#a5d8ff"/><circle cx="40" cy="24" r="14" fill="#ffd43b"/><g fill="#e9d8a6">${Array.from({length:16},(_,i)=>`<rect x="${i*20+4}" y="36" width="8" height="26"/>`).join('')}<rect y="44" width="320" height="4"/></g>${[0,1,2,3].map(i=>`<rect x="${22+i*72}" y="80" width="64" height="64" rx="10" fill="#8b5a2b"/>`).join('')}<path d="M54 122l-8-26h16z" fill="#f76707"/><path d="M54 96l-6-12M54 96l6-12M54 96v-14" stroke="#37b24d" stroke-width="4"/><circle cx="118" cy="108" r="10" fill="#e03131"/><circle cx="134" cy="104" r="10" fill="#e03131"/><circle cx="126" cy="120" r="10" fill="#e03131"/><circle cx="198" cy="110" r="16" fill="#ffd43b" stroke="#fab005" stroke-width="3"/><circle cx="198" cy="110" r="6" fill="#fff"/><g fill="#4dabf7">${[0,1,2,3,4,5].map(k=>`<path d="M270 112l6 -10l-6 -12l-6 12z" transform="rotate(${k*60} 270 112)"/>`).join('')}</g><circle cx="270" cy="112" r="5" fill="#fff"/><text x="160" y="182" font-size="26" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" fill="#fff">✨ 🌱 💧 🪙</text></svg>`,
-defense:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#5cb85c"/><path d="M30 -10V60H290V120H60V210" fill="none" stroke="#e9cfa4" stroke-width="34" stroke-linejoin="round"/><circle cx="60" cy="214" r="40" fill="#40c057" stroke="#b2f2bb" stroke-width="4"/>${[[150,92],[220,92],[110,30]].map(([x,y],i)=>`<g transform="translate(${x} ${y})"><rect x="-14" y="-10" width="28" height="24" rx="4" fill="#e9ecef"/><rect x="-14" y="-16" width="6" height="7" fill="#adb5bd"/><rect x="-3" y="-16" width="6" height="7" fill="#adb5bd"/><rect x="8" y="-16" width="6" height="7" fill="#adb5bd"/><circle cy="-14" r="7" fill="${['#4dabf7','#ffd43b','#a5d8ff'][i]}"/></g>`).join('')}${[[200,60],[260,60],[290,100]].map(([x,y])=>`<g transform="translate(${x} ${y})"><circle r="12" fill="#9775fa"/><circle cx="-4" cy="-2" r="3.5" fill="#fff"/><circle cx="4" cy="-2" r="3.5" fill="#fff"/><path d="M-8 -8l6 3M8 -8l-6 3" stroke="#222" stroke-width="2"/></g>`).join('')}<circle cx="185" cy="72" r="4" fill="#4dabf7"/></svg>`,
 hotel:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#8ec5ff"/><rect y="160" width="320" height="40" fill="#5cb85c"/><rect x="70" y="40" width="180" height="125" rx="6" fill="#f3d9a4"/><rect x="62" y="32" width="196" height="16" rx="5" fill="#5c3a1e"/><rect x="95" y="12" width="130" height="26" rx="8" fill="#1c3a7a"/><text x="160" y="31" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="17" fill="#ffd43b">NAHIL HÔTEL</text><rect x="88" y="58" width="24" height="20" rx="3" fill="#a5d8ff"/><rect x="88" y="90" width="24" height="20" rx="3" fill="#ffe066"/><rect x="128" y="58" width="24" height="20" rx="3" fill="#ffe066"/><rect x="128" y="90" width="24" height="20" rx="3" fill="#a5d8ff"/><rect x="168" y="58" width="24" height="20" rx="3" fill="#a5d8ff"/><rect x="168" y="90" width="24" height="20" rx="3" fill="#ffe066"/><rect x="208" y="58" width="24" height="20" rx="3" fill="#ffe066"/><rect x="208" y="90" width="24" height="20" rx="3" fill="#a5d8ff"/><rect x="140" y="125" width="40" height="40" rx="4" fill="#7f4f24"/><rect x="146" y="131" width="28" height="34" fill="#a5d8ff"/><rect x="152" y="165" width="16" height="35" fill="#e03131"/><text x="45" y="168" font-size="34">🌳</text><text x="262" y="168" font-size="30">🧳</text><text x="210" y="150" font-size="24">🛎️</text><text x="22" y="40" font-size="20">⭐</text><text x="282" y="48" font-size="20">⭐</text></svg>`,
+defense:`<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><rect width="320" height="200" fill="#5cb85c"/><path d="M30 -10V60H290V120H60V210" fill="none" stroke="#e9cfa4" stroke-width="34" stroke-linejoin="round"/><circle cx="60" cy="214" r="40" fill="#40c057" stroke="#b2f2bb" stroke-width="4"/>${[[150,92],[220,92],[110,30]].map(([x,y],i)=>`<g transform="translate(${x} ${y})"><rect x="-14" y="-10" width="28" height="24" rx="4" fill="#e9ecef"/><rect x="-14" y="-16" width="6" height="7" fill="#adb5bd"/><rect x="-3" y="-16" width="6" height="7" fill="#adb5bd"/><rect x="8" y="-16" width="6" height="7" fill="#adb5bd"/><circle cy="-14" r="7" fill="${['#4dabf7','#ffd43b','#a5d8ff'][i]}"/></g>`).join('')}${[[200,60],[260,60],[290,100]].map(([x,y])=>`<g transform="translate(${x} ${y})"><circle r="12" fill="#9775fa"/><circle cx="-4" cy="-2" r="3.5" fill="#fff"/><circle cx="4" cy="-2" r="3.5" fill="#fff"/><path d="M-8 -8l6 3M8 -8l-6 3" stroke="#222" stroke-width="2"/></g>`).join('')}<circle cx="185" cy="72" r="4" fill="#4dabf7"/></svg>`,
 };
 const games=[
  {pic:'chess',name:'Échecs des cristaux',desc:'Les vraies règles des échecs, à deux ou contre Robo-Nuage, du niveau 1 au niveau 10.',url:'jeux/echecs-cristaux.html'},
@@ -172,11 +169,9 @@ const games=[
  {pic:'blocs',name:'Blocs des étoiles',desc:'Place les blocs et remplis les lignes pour les faire exploser en étoiles !',url:'jeux/blocs-etoiles.html'}
 ].map(g=>({...g,cat:'revisites'}));
 games.push({pic:'foot',name:'Foot Grosse Tête',desc:'Du foot avec une grosse tête et des crampons ! Contre Robo-Nuage, du niveau 1 au 10, ou à deux.',url:'jeux/foot-grosse-tete.html',cat:'inventes'});
-games.push({pic:'parcours',name:'Parcours des nuages',desc:"Cours sur les nuages, saute les trous et ramasse les pièces d'or jusqu'à l'arrivée. 3 niveaux !",url:'jeux/parcours-nuages.html',cat:'inventes'});
 games.push({pic:'bracelets',name:'Les bracelets de pouvoir',desc:'Une aventure en 3D dans la ville : trouve les 3 bracelets rouge, bleu et jaune, et bats les Grognons !',url:'jeux/bracelets-pouvoir.html',cat:'inventes'});
 games.push({pic:"saute",name:"Saute-Nuages",desc:"Saute de nuage en nuage le plus haut possible et évite les Grognons volants.",url:"jeux/saute-nuages.html",cat:'inventes'});
 games.push({pic:"tour",name:"La Tour des Zinzins",desc:"Fais fusionner des personnages zinzins jusqu'au Roi Zinzin. 11 Zinzins à collectionner !",url:"jeux/tour-zinzins.html",cat:'inventes'});
-games.push({pic:"kart",name:"Course Turbo-Nuages",desc:"Course de karts en 3 tours dans le ciel contre Robo-Nuage, Patatou et Brocoli Disco.",url:"jeux/course-turbo.html",cat:'inventes'});
 games.push({pic:"basez",name:"La Base des Zinzins",desc:"Achète des Zinzins rigolos sur le tapis, gagne des pièces et chipe ceux des voisins. Ta base est protégée !",url:"jeux/base-zinzins.html",cat:'inventes'});
 games.push({pic:"burger",name:"Nahil Burger",desc:"Ton restaurant de burgers sans pub : cuisine, sers les clients, achète des employés, un drive et plein de luxe !",url:"jeux/resto-burger.html",cat:'inventes'});
 games.push({pic:"jardin",name:"Le Jardin Magique",desc:"Plante des graines, arrose et récolte des fruits magiques. Ton jardin est sauvegardé et pousse même quand tu n'es pas là !",url:"jeux/jardin-magique.html",cat:'inventes'});
@@ -184,19 +179,18 @@ games.push({pic:"defense",name:"Défense de la Planète",desc:"Pose des tours à
 games.push({pic:"toupies",name:"Toupies Tourbillon",desc:"Achète des toupies, fusionne-les pour les rendre plus fortes, puis appuie sur GO : ton cadre affronte celui de Robo-Nuage !",url:"jeux/toupies.html",cat:'inventes'});
 games.push({pic:"vie",name:"La vie du monde",desc:"Fais toute ta vie dans une petite ville : école, métier, maison, animaux, famille et voyages autour du monde. 12 rêves à réaliser !",url:"jeux/la-vie-du-monde.html",cat:'inventes'});
 games.push({pic:"laby",name:"Le Labyrinthe des Grognons",desc:"Trouve les 7 boules de cristal dans le labyrinthe et sauve-toi par la porte dorée sans te faire attraper !",url:"jeux/labyrinthe.html",cat:'inventes'});
-games.push({pic:"memo",name:"Le Mémo des Zinzins",desc:"Retrouve les paires de Zinzins ! 10 niveaux et 30 étoiles à gagner, seul ou à deux.",url:"jeux/memo-zinzins.html",cat:'inventes'});
 games.push({pic:"fusee",name:"La Fusée des Étoiles",desc:"Pilote ta fusée dans l'espace, évite les astéroïdes et améliore-la au garage avec tes pièces !",url:"jeux/fusee-etoiles.html",cat:'inventes'});
 games.push({pic:"bolides",name:"Les Bolides Turbo",desc:"Fais des courses de voitures, gagne des pièces et achète de nouvelles voitures, des moteurs, des pneus et de la déco au garage !",url:"jeux/bolides-turbo.html",cat:'inventes'});
 games.push({pic:"hotel",name:"Nahil Hôtel",desc:"Ton hôtel sans pub : accueille les clients, donne-leur une chambre, refais les lits et achète des suites de luxe, des employés et une piscine !",url:"jeux/nahil-hotel.html",cat:'inventes'});
-games.push({pic:"dojo",name:"Le Dojo des Cristaux",desc:"Entraîne ton héros : frappe, cours, saute et deviens de plus en plus fort ! Apprends des attaques magiques et bats 7 rivaux pour gagner les cristaux.",url:"jeux/dojo-cristaux.html",cat:'inventes'});
-games.push({pic:"fruits",name:"Le Sabre à Fruits",desc:"Coupe les fruits qui sautent avec ton doigt, fais des combos, mais ne coupe pas les Grognons !",url:"jeux/sabre-fruits.html",cat:'inventes'});
 
+games.push({pic:"dojo",name:"Le Dojo des Cristaux",desc:"Entraîne ton héros : frappe, cours, saute et deviens de plus en plus fort ! Apprends des attaques magiques et bats 7 rivaux pour gagner les cristaux.",url:"jeux/dojo-cristaux.html",cat:'inventes'});
 const soon=[];
+const top5=['Le Dojo des Cristaux','Nahil Hôtel','Nahil Burger','Défense de la Planète','La vie du monde'];
 const cats=[
  {id:'tous',label:'⭐ Tous les jeux'},
- {id:'revisites',label:'🕹️ Jeux revisités',info:'Des jeux qui existent déjà, que tu as changés à ta façon.'},
- {id:'inventes',label:'💡 Mes jeux inventés',info:'Les jeux que tu as inventés toi-même, avec moi.'},
- {id:'bientot',label:'⏳ Bientôt',info:'Les prochains jeux que tu vas créer.'}
+ {id:'revisites',label:'🕹️ Jeux revisités',info:'Des jeux qui existent déjà, que tu as changés à ta façon.',autre:'Des jeux qui existent déjà, que Nahil a changés à sa façon avec Claude.'},
+ {id:'inventes',label:'💡 Mes jeux inventés',info:'Les jeux que tu as inventés toi-même, avec moi.',autre:'Les jeux que Nahil a faits avec Claude.'},
+ {id:'top',label:'🏆 Top 5',info:'Tes 5 jeux préférés.',autre:'Les 5 jeux préférés de Nahil.'},
 ];
 const card=g=>{
   const inner=`${g.pic?`<div class="pic">${pics[g.pic]}</div>`:''}<div class="txt"><h2>${g.name}</h2><p>${g.desc}</p><span class="play">${g.url?'▶ Jouer':'⏳ Bientôt'}</span></div>`;
@@ -206,31 +200,25 @@ const empty=`<div class="empty"><h2>💡 Pas encore de jeu inventé</h2><p>Racon
 const tabs=document.getElementById('tabs'),list=document.getElementById('games'),info=document.getElementById('info');
 let cur='tous';try{cur=localStorage.getItem('nw-cat')||'tous'}catch(e){}
 if(!cats.some(c=>c.id===cur))cur='tous';
-const q=document.getElementById('q');
-const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const show=id=>{
-  const w=norm(q.value.trim());
-  if(w){
-    tabs.innerHTML=cats.map(c=>`<button class="tab" role="tab" aria-selected="false" data-id="${c.id}">${c.label}</button>`).join('');
-    const hits=[...games,...soon].filter(g=>norm(g.name+' '+g.desc).includes(w));
-    info.textContent=hits.length?`${hits.length} jeu${hits.length>1?'x':''} trouvé${hits.length>1?'s':''} 🎯`:'';
-    list.innerHTML=hits.length?hits.map(card).join(''):`<div class="empty"><h2>🤔 Aucun jeu trouvé</h2><p>Essaie un autre mot, comme « échecs », « blocs » ou « palet ».</p></div>`;
-    return;
-  }
   cur=id;try{localStorage.setItem('nw-cat',id)}catch(e){}
   tabs.innerHTML=cats.map(c=>`<button class="tab" role="tab" aria-selected="${c.id===id}" data-id="${c.id}">${c.label}</button>`).join('');
-  const c=cats.find(c=>c.id===id);info.textContent=c.info||'';
+  const c=cats.find(c=>c.id===id);let j='';try{j=localStorage.getItem('nwf-joueur')||''}catch(e){}
+  const nahil=!j||j.toLowerCase()==='nahil';info.textContent=(nahil?c.info:(c.autre||c.info))||'';
   const mine=games.filter(g=>g.cat==='inventes');
   let h='';
   if(id==='tous')h=games.map(card).join('')+soon.map(card).join('');
   else if(id==='revisites')h=games.filter(g=>g.cat==='revisites').map(card).join('');
   else if(id==='inventes')h=mine.length?mine.map(card).join(''):empty;
+  else if(id==='top'){const t=top5.map(n=>games.find(g=>g.name===n)).filter(Boolean);h=t.length?t.map(card).join(''):`<div class="empty"><h2>🏆 Pas encore de Top 5</h2><p>Joue à tes jeux préférés : ceux que tu lances le plus viendront ici !</p></div>`}
   else h=soon.length?soon.map(card).join(''):`<div class="empty"><h2>⏳ Rien pour l'instant</h2><p>C'est toi qui vas ajouter les prochains jeux ici !</p></div>`;
   list.innerHTML=h;
 };
+const plays=()=>{try{return JSON.parse(localStorage.getItem('nw-plays'))||{}}catch(e){return {}}};
+list.addEventListener('click',e=>{const a=e.target.closest('a.card');if(!a)return;const p=plays(),n=a.querySelector('h2').textContent;p[n]=(p[n]||0)+1;try{localStorage.setItem('nw-plays',JSON.stringify(p))}catch(e){}});
 list.addEventListener('click',e=>{const c=e.target.closest('.soon');if(!c)return;const n=c.querySelector('h2').textContent;let b=document.getElementById('soonMsg');if(!b){b=document.createElement('div');b.id='soonMsg';b.setAttribute('role','status');b.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#3b2a8a;border:4px solid #ffd43b;border-radius:22px;padding:18px 26px;font:800 26px "Baloo 2",system-ui,sans-serif;text-align:center;box-shadow:0 10px 30px #0006;z-index:99;cursor:pointer';b.onclick=()=>b.remove();document.body.append(b)}b.innerHTML='⏳ Bientôt<br><span style="color:#7b4fd6">'+n+'</span>';clearTimeout(b._t);b._t=setTimeout(()=>b.remove(),2500)});
-tabs.addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){q.value='';show(b.dataset.id)}});
-q.addEventListener('input',()=>show(cur));
+tabs.addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(b.dataset.id)});
+document.addEventListener('nw-joueur',()=>show(cur));
 show(cur);
 const sky=document.getElementById('sky');
 let h='';
@@ -271,7 +259,7 @@ const dlg=document.getElementById('nom'),inp=document.getElementById('nomIn'),er
 const hi=document.querySelector('.hi');
 const clean=s=>{s=String(s||'').normalize('NFC').replace(/\s+/g,' ').replace(/[^\p{L}\-' ]/gu,'').replace(/ +/g,' ').replace(/^[-' ]+|[-' ]+$/g,'').slice(0,20).trim();return s.split(' ').map(w=>w.charAt(0).toLocaleUpperCase('fr')+w.slice(1).toLocaleLowerCase('fr')).join(' ')};
 let me='';try{me=clean(localStorage.getItem('nwf-joueur'))}catch(e){}
-const who=document.createElement('button');who.type='button';who.className='who';hi.after(who);
+const who=document.createElement('button');who.type='button';who.className='who';hi.querySelector('.hi1').after(who);
 let fiche=null;
 const garde=()=>{if(fiche)fiche.set({prenom:me}).catch(()=>{})};
 let suite=null; // jeu touché avant d'avoir mis son prénom : on l'ouvre juste après
@@ -279,7 +267,7 @@ let suite=null; // jeu touché avant d'avoir mis son prénom : on l'ouvre juste 
 const jeux=document.getElementById('games');
 const liens=()=>{const h=me.length>1?'#j'+[...Array(me.length).keys()].map(i=>me.charCodeAt(i).toString(16).padStart(4,'0')).join(''):'';jeux.querySelectorAll('a.card').forEach(a=>{const u=a.getAttribute('href').split('#')[0]+h;if(a.getAttribute('href')!==u)a.setAttribute('href',u)})};
 new MutationObserver(liens).observe(jeux,{childList:true});
-const greet=()=>{liens();hi.textContent=me?`Salut ${me} ! À quoi on joue aujourd'hui ? 🎮`:"Salut ! À quoi on joue aujourd'hui ? 🎮";who.textContent=me?'👤 Changer de prénom':'👤 Mettre mon prénom'};
+const greet=()=>{liens();hi.querySelector('.hi1').textContent=me?`Salut ${me} !`:'Salut !';who.textContent=me?'👤 Changer de prénom':'👤 Mettre mon prénom';document.dispatchEvent(new Event('nw-joueur'))};
 const ask=()=>{if(dlg.open)return;inp.value='';err.textContent='';document.getElementById('nomNon').hidden=!me;dlg.showModal();inp.focus()};
 const ok=()=>{
   const n=clean(inp.value);
