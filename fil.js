@@ -63,6 +63,9 @@
     };
     lire(); setInterval(() => { montrer(); if (Date.now() - lu > 18e4) lire(); }, 3e4);
     document.addEventListener('visibilitychange', lire); addEventListener('pageshow', lire);
+    // jeu ouvert dans le menu (#partie) : on relit le fil quand le jeu se referme
+    const partie = document.getElementById('partie');
+    if (partie) new MutationObserver(() => { if (partie.hidden){ if (Date.now() - lu > 1e4) lu = 0; setTimeout(lire, 1000); } }).observe(partie, {attributes: true, attributeFilter: ['hidden']});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', menu); else menu();
 })();
