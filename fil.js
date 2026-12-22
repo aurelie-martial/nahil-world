@@ -45,7 +45,7 @@
     document.head.append(st);
     const box = document.createElement('section'), h = document.createElement('h2'), ul = document.createElement('ul');
     box.className = 'fil'; box.id = 'fil'; box.hidden = true; box.setAttribute('aria-labelledby', 'filT'); h.id = 'filT'; h.textContent = '📰 Fil d\'actualité'; box.append(h, ul); jeux.before(box);
-    const info = document.createElement('p'); info.className = 'small'; info.style.marginTop = '16px'; info.textContent = '📰 Les autres joueurs verront ton prénom et ton dernier jeu.';
+    const info = document.createElement('p'); info.className = 'small'; info.style.marginTop = '16px'; info.textContent = '📰 Les autres joueurs verront ton prénom, ton dernier jeu et tes meilleurs scores.';
     const nom = document.getElementById('nom'); if (nom) nom.append(info);
     const depuis = ms => { const m = Math.max(0, Math.floor(ms / 6e4)); if (m < 1) return 'à l\'instant'; if (m < 60) return 'il y a ' + m + ' min'; const hh = Math.floor(m / 60); if (hh < 24) return 'il y a ' + hh + ' h'; const j = Math.floor(hh / 24); return 'il y a ' + j + (j > 1 ? ' jours' : ' jour'); };
     let lignes = [], lu = 0;

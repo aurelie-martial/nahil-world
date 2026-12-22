@@ -1,0 +1,99 @@
+/* Nahil World : classement des cousins, en ligne (site GitHub seulement).
+   Ce qui part en ligne : le prénom choisi dans le menu, le jeu, le meilleur score et la date.
+   Ouvert à toute personne qui a l'adresse du site (choix de la famille).
+   Base : Firestore, par son adresse web (REST), sans compte ni cookie. Une case par jeu : nahilworld-scores/<jeu>/joueurs/<prénom>. */
+(function(){
+  const HOTE = 'https://firestore.googleapis.com';
+  const DOCS = 'projects/douchylympiades/databases/(default)/documents';
+  const JEUX = {                           // jeu : [nom affiché, unité]
+    blocs: ['Blocs des étoiles', 'pts'], bracelets: ['Les bracelets de pouvoir', 'Grognons'], saute: ['Saute-Nuages', 'm'],
+    zinzins: ['La Tour des Zinzins', 'étoiles'], basezinzins: ['La Base des Zinzins', '💰/s'], burger: ['Nahil Burger', '🍔'],
+    jardin: ['Le Jardin Magique', '🪙'], defense: ['Défense de la Planète', 'vagues'], toupies: ['Toupies Tourbillon', 'victoires'],
+    vie: ['La vie du monde', 'rêves'], labyrinthe: ['Le Labyrinthe des Grognons', 'niveaux'], fusee: ['La Fusée des Étoiles', 'km'],
+    bolides: ['Les Bolides Turbo', '🏆'], hotel: ['Nahil Hôtel', '🛎️'], dojo: ['Le Dojo des Cristaux', '💪']
+  };
+  const lire = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+  const prenom = () => String((window.NWF && NWF.player) || lire('nwf-joueur') || '').replace(/\s+/g, ' ').trim().slice(0, 20).trim();
+  const cle = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    || 'p-' + [...s].slice(0, 6).map(c => c.codePointAt(0).toString(16)).join('-');
+  const texte = (jeu, n) => Number(n).toLocaleString('fr-FR') + ' ' + JEUX[jeu][1];
+
+  /* ---------- base en ligne ---------- */
+  const appel = (chemin, corps, plus) => fetch(HOTE + '/v1/' + DOCS + chemin, {method: 'POST', body: JSON.stringify(corps), ...plus});
+  async function charger(jeu, combien){
+    const r = await appel('/nahilworld-scores/' + jeu + ':runQuery', {structuredQuery: {from: [{collectionId: 'joueurs'}], orderBy: [{field: {fieldPath: 'score'}, direction: 'DESCENDING'}], limit: combien}});
+    if (!r.ok) throw new Error('lecture ' + r.status);
+    return (await r.json()).map(x => x.document && x.document.fields).filter(Boolean)
+      .map(f => ({prenom: String(f.prenom && f.prenom.stringValue || '').slice(0, 20), score: Number(f.score && f.score.integerValue)})).filter(x => x.prenom && isFinite(x.score));
+  }
+  // Les règles de la base refusent un score plus petit que l'ancien : un refus (403) est donc normal.
+  function envoyer(jeu, nom, score){
+    return appel(':commit', {writes: [{
+      update: {name: DOCS + '/nahilworld-scores/' + jeu + '/joueurs/' + cle(nom), fields: {prenom: {stringValue: nom}, jeu: {stringValue: jeu}, score: {integerValue: String(score)}}},
+      updateTransforms: [{fieldPath: 'date', setToServerValue: 'REQUEST_TIME'}]
+    }]}, {keepalive: true});
+  }
+  function remplir(ol, rows, jeu){
+    ol.textContent = '';
+    const s = prenom() && cle(prenom());
+    if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+    rows.slice(0, 10).forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+      li.textContent = (i === 0 ? '👑 ' : '') + r.prenom; sp.textContent = texte(jeu, r.score); li.append(sp); if (s && cle(r.prenom) === s) li.className = 'me'; ol.append(li); });
+  }
+
+  /* ---------- dans un jeu ---------- */
+  function jeuPret(){
+    const jeu = (window.NWF_CFG || {}).game; if (!JEUX[jeu] || !window.NWF) return;
+    const faits = {}; let attente = null, minuteur = null;
+    const vider = () => { clearTimeout(minuteur); minuteur = null; if (!attente) return Promise.resolve(); const a = attente; attente = null; faits[a.nom] = a.score; return envoyer(jeu, a.nom, a.score).catch(() => { if (faits[a.nom] === a.score) delete faits[a.nom]; }); };
+    const avant = NWF.submit;
+    NWF.submit = function(score, tableau){
+      const r = avant.apply(NWF, arguments), nom = prenom(), n = Math.floor(score);
+      if (nom && Number.isFinite(n) && n > 0 && n <= 1e12 && !(faits[nom] >= n)){
+        if (attente && attente.nom !== nom) vider();
+        if (!attente || n > attente.score) attente = {nom, score: n};
+        if (!minuteur) minuteur = setTimeout(vider, 4000);   // plusieurs scores de suite : un seul envoi
+      }
+      return r;
+    };
+    addEventListener('pagehide', vider);
+    const h = document.createElement('h3'), ol = document.createElement('ol'), p = document.createElement('p');
+    h.textContent = '🌍 Classement des cousins'; p.className = 'small';
+    document.getElementById('nwf-box').append(h, ol, p);
+    document.getElementById('nwf-pill').addEventListener('click', async () => {
+      const s = prenom();
+      p.textContent = s ? 'Tes cousins te voient sous le prénom : ' + s : 'Pour y être, mets ton prénom dans le menu Nahil World.';
+      ol.textContent = ''; const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Je regarde…'; ol.append(li);
+      try { await vider(); remplir(ol, await charger(jeu, 10), jeu); } catch(e){ li.textContent = 'Classement pas joignable pour l\'instant.'; }
+    });
+  }
+
+  /* ---------- dans le menu ---------- */
+  function menuPret(){
+    const st = document.createElement('style');
+    st.textContent = `.cl{border:0;border-radius:28px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:88vh;overflow:auto;margin:max(16px,6vh) auto auto;background:var(--card);color:var(--cink);font:17px/1.4 "Baloo 2",system-ui,sans-serif;box-shadow:0 12px 40px #0006}
+.cl::backdrop{background:#1d1140cc}.cl h2{margin:0 0 6px;font-size:28px;line-height:1.1}.cl h3{margin:16px 0 4px;font-size:19px}.cl p{margin:6px 0}
+.cl .small{color:var(--soft);font-size:15px}
+.cl button{border:0;cursor:pointer;border-radius:16px;padding:6px 18px;min-height:46px;margin:4px 4px 0 0;font:800 18px "Baloo 2",sans-serif;background:#ece9ff;color:#2b1d6b}.cl button.or{background:var(--gold);color:#5a3b00}
+.cl button:focus-visible{outline:3px solid var(--cink);outline-offset:2px}.cl ol{margin:0;padding-left:26px}.cl li span{float:right;font-weight:800}.cl li.me{font-weight:800;text-decoration:underline}.cl li.none{list-style:none;margin-left:-26px}`;
+    document.head.append(st);
+    const dc = document.createElement('dialog'); dc.className = 'cl'; dc.id = 'clC'; dc.setAttribute('aria-labelledby', 'clCt');
+    dc.innerHTML = `<h2 id="clCt">🌍 Classement des cousins</h2><p class="small" id="clMoi"></p><button type="button" class="or" id="clX">Fermer</button><div id="clL"></div>`;
+    document.body.append(dc);
+    const $ = i => document.getElementById(i);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'who'; b.id = 'clB'; b.textContent = '🌍 Classement des cousins';
+    document.querySelector('.hero h1').after(b);
+    const voir = async () => {
+      const s = prenom(), L = $('clL'); $('clMoi').textContent = s ? 'Tes cousins te voient sous le prénom : ' + s : 'Mets ton prénom dans le menu pour être dans le classement.';
+      L.textContent = 'Je regarde…'; dc.showModal();
+      try {
+        const tout = await Promise.all(Object.keys(JEUX).map(j => charger(j, 5).then(r => [j, r])));
+        L.textContent = tout.some(x => x[1].length) ? '' : 'Pas encore de score. À vous de jouer !';
+        tout.forEach(([j, r]) => { if (!r.length) return; const h = document.createElement('h3'), ol = document.createElement('ol'); h.textContent = JEUX[j][0]; remplir(ol, r, j); L.append(h, ol); });
+      } catch(e){ L.textContent = 'Classement pas joignable pour l\'instant.'; }
+    };
+    b.onclick = voir; $('clX').onclick = () => dc.close();
+  }
+  const go = () => document.getElementById('nom') ? menuPret() : jeuPret();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
