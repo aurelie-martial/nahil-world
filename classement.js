@@ -1,4 +1,4 @@
-/* Nahil World : classement des cousins, en ligne (site GitHub seulement).
+/* Nahil World : classement de la famille, en ligne (site GitHub seulement).
    Ce qui part en ligne : le prénom choisi dans le menu, le jeu, le meilleur score et la date.
    Ouvert à toute personne qui a l'adresse du site (choix de la famille).
    Base : Firestore, par son adresse web (REST), sans compte ni cookie. Une case par jeu : nahilworld-scores/<jeu>/joueurs/<prénom>. */
@@ -58,14 +58,14 @@
     };
     addEventListener('pagehide', vider);
     const h = document.createElement('h3'), ol = document.createElement('ol'), p = document.createElement('p');
-    h.textContent = '🌍 Classement des cousins'; p.className = 'small';
+    h.textContent = '🌍 Classement de la famille'; p.className = 'small';
     // un seul classement, celui de tout le monde : on cache celui de l'appareil
     const local = document.getElementById('nwf-list'), puces = document.getElementById('nwf-boards');
     [local, puces, puces && puces.previousElementSibling].forEach(e => { if (e) e.style.display = 'none'; });
     document.getElementById('nwf-box').append(h, ol, p);
     document.getElementById('nwf-pill').addEventListener('click', async () => {
       const s = prenom();
-      p.textContent = s ? 'Tes cousins te voient sous le prénom : ' + s : 'Pour y être, mets ton prénom dans le menu Nahil World.';
+      p.textContent = s ? 'Ta famille te voit sous le prénom : ' + s : 'Pour y être, mets ton prénom dans le menu Nahil World.';
       ol.textContent = ''; const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Je regarde…'; ol.append(li);
       try { await vider(); remplir(ol, await charger(jeu, 10), jeu); } catch(e){ li.textContent = 'Classement pas joignable pour l\'instant.'; }
     });
@@ -83,15 +83,15 @@
 .cl button:focus-visible{outline:3px solid var(--cink);outline-offset:2px}.cl ol{margin:0;padding-left:26px}.cl li span{float:right;font-weight:800}.cl li.me{font-weight:800;text-decoration:underline}.cl li.none{list-style:none;margin-left:-26px}`;
     document.head.append(st);
     const dc = document.createElement('dialog'); dc.className = 'cl'; dc.id = 'clC'; dc.setAttribute('aria-labelledby', 'clCt');
-    dc.innerHTML = `<button type="button" id="clX" aria-label="Fermer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button><h2 id="clCt">🌍 Classement des cousins</h2><p class="small" id="clMoi"></p><div id="clL"></div>`;
+    dc.innerHTML = `<button type="button" id="clX" aria-label="Fermer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></button><h2 id="clCt">🌍 Classement de la famille</h2><p class="small" id="clMoi"></p><div id="clL"></div>`;
     document.body.append(dc);
     const $ = i => document.getElementById(i);
     const b = document.createElement('button'); b.type = 'button'; b.id = 'clB';
     // podium dessiné : argent, or avec une étoile, bronze
-    b.innerHTML = `<svg viewBox="0 0 64 52" width="58" height="47" aria-hidden="true"><path d="M32 1l3.6 7.3 8 1.2-5.8 5.6 1.4 8L32 19.3l-7.2 3.8 1.4-8L20.4 9.5l8-1.200z" fill="#ffd43b" stroke="#7a1140" stroke-width="2" stroke-linejoin="round"/><g stroke="#7a1140" stroke-width="2" stroke-linejoin="round"><path d="M3 35h19v16H3z" fill="#dfe6f5"/><path d="M42 40h19v11H42z" fill="#f0a35e"/><path d="M22 27h20v24H22z" fill="#ffd43b"/></g><g fill="#7a1140" font-family="Baloo 2,sans-serif" font-weight="800" text-anchor="middle"><text x="32" y="44" font-size="16">1</text><text x="12.5" y="48" font-size="13">2</text><text x="51.5" y="50" font-size="11">3</text></g></svg><span>Classement<br>des cousins</span>`;
+    b.innerHTML = `<svg viewBox="0 0 64 52" width="58" height="47" aria-hidden="true"><path d="M32 1l3.6 7.3 8 1.2-5.8 5.6 1.4 8L32 19.3l-7.2 3.8 1.4-8L20.4 9.5l8-1.200z" fill="#ffd43b" stroke="#7a1140" stroke-width="2" stroke-linejoin="round"/><g stroke="#7a1140" stroke-width="2" stroke-linejoin="round"><path d="M3 35h19v16H3z" fill="#dfe6f5"/><path d="M42 40h19v11H42z" fill="#f0a35e"/><path d="M22 27h20v24H22z" fill="#ffd43b"/></g><g fill="#7a1140" font-family="Baloo 2,sans-serif" font-weight="800" text-anchor="middle"><text x="32" y="44" font-size="16">1</text><text x="12.5" y="48" font-size="13">2</text><text x="51.5" y="50" font-size="11">3</text></g></svg><span>Classement<br>de la famille</span>`;
     document.querySelector('.hero h1').after(b);
     const voir = async () => {
-      const s = prenom(), L = $('clL'); $('clMoi').textContent = s ? 'Tes cousins te voient sous le prénom : ' + s : 'Mets ton prénom dans le menu pour être dans le classement.';
+      const s = prenom(), L = $('clL'); $('clMoi').textContent = s ? 'Ta famille te voit sous le prénom : ' + s : 'Mets ton prénom dans le menu pour être dans le classement.';
       L.textContent = 'Je regarde…'; dc.showModal();
       try {
         const tout = await Promise.all(Object.keys(JEUX).map(j => charger(j, 5).then(r => [j, r])));
