@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Échecs des cristaux</title>
+<meta name="claude:search" content="Un jeu d'échecs complet pour enfants dans le monde de Nahil World, avec toutes les règles : roque, prise en passant, promotion, échec et mat et pat. On joue à deux sur le même écran avec un plateau qui tourne à chaque tour, contre le robot Robo-Nuage du niveau 1 au niveau 10, ou à deux en équipe contre le robot. Plateau bleu glace et lavande, pièces rouges pour le joueur contre pièces violettes, rois coiffés d'une boule de cristal bleue.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: joyeux, comme un jeu de cour de récré, gros boutons, mots simples.
+IDEA: un plateau d'échecs magique posé dans le ciel de Nahil World, qui tourne vers celui qui joue.
+PICTURE: le plateau lui-même, grand, avec des pièces rouges pour le joueur, pièces violettes pour l'adversaire, et des rois à boule de cristal.
+COLOUR and TYPE: ciel bleu-violet, cases bleu glace et lavande, accents or, Baloo 2.
+LAYOUT: titre et boutons en haut, joueur du haut, plateau, joueur du bas, message en bas.
+*/
+:root{color-scheme:light dark;--sky1:#3b5bdb;--sky2:#7b4fd6;--ink:#fff;--gold:#ffd43b;--lt:#eef0ff;--dk:#74a9f2;
+  --bs:min(94vw,max(320px,calc(100dvh - 230px)),620px);--rot:0deg}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--sky1:#24306e;--sky2:#3d2575;--lt:#d8dcf5;--dk:#5a86cf}}
+:root[data-theme=dark]{--sky1:#24306e;--sky2:#3d2575;--lt:#d8dcf5;--dk:#5a86cf}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;color:var(--ink);font:16px/1.4 "Baloo 2",system-ui,sans-serif;overflow-x:clip;
+  background:linear-gradient(180deg,var(--sky1),var(--sky2)) fixed;display:flex;flex-direction:column;align-items:center;min-height:100dvh}
+header{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 2px;flex-wrap:wrap}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}
+h1 b{color:var(--gold)}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.btn{font:700 16px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:6px 14px;min-height:44px;
+  background:#fff;color:#3b2a8a;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0003}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.sq:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.gold{background:var(--gold);color:#5a3b00}
+.btn.big{font-size:22px;padding:10px 26px;min-width:220px}
+main{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 8px}
+.bar{width:var(--bs);display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:16px;background:#ffffff1f;transition:background .3s,box-shadow .3s}
+.bar.on{background:#ffffff38;box-shadow:0 0 0 3px var(--gold)}
+.bar svg.av{width:34px;height:34px;flex:none}
+.bar .nm{font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .cap{display:flex;flex-wrap:wrap;margin-left:auto;align-items:center}
+.bar .cap svg{width:20px;height:20px;margin-left:-4px}
+.bar .adv{font-weight:800;color:var(--gold);margin-left:4px}
+#wrap{position:relative;width:var(--bs);aspect-ratio:1}
+#board{position:absolute;inset:0;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:14px;
+  border:8px solid #5f3dc4;box-shadow:0 12px 30px #0006,inset 0 0 0 2px #ffffff55;
+  transform:rotate(var(--rot));transition:transform .9s cubic-bezier(.6,-0.2,.3,1.2);overflow:hidden}
+.sq{position:relative;border:0;padding:0;margin:0;cursor:pointer;background:var(--lt);font:inherit;color:#3b2a8a}
+.sq.dk{background:var(--dk)}
+.sq.top{z-index:5}
+.in{position:absolute;inset:0;transform:rotate(calc(-1 * var(--rot)));transition:transform .9s cubic-bezier(.6,-0.2,.3,1.2),translate .28s ease}
+.pc{position:absolute;inset:4%;filter:drop-shadow(0 3px 1.5px #0006)}
+.pc svg{width:100%;height:100%;display:block}
+.c{--f:#fff6dc;--s:#7a4b00;--a:#e03131}
+.v{--f:#7048e8;--s:#1e0e5c;--a:#ffd43b}
+.r{--f:#f03e3e;--s:#5c0a0a;--a:#ffd43b}
+.lbl{position:absolute;font-size:clamp(9px,1.6vw,12px);font-weight:800;line-height:1;opacity:.75;pointer-events:none}
+.lbl.f{right:3px;bottom:2px}.lbl.r{left:3px;top:2px}
+.sq.last::before{content:"";position:absolute;inset:0;background:#ffd43b66}
+.cursor{pointer-events:none;content:"";position:absolute;inset:2px;border-radius:6px;border:4px dashed #fff;box-shadow:0 0 0 3px #f08c00,inset 0 0 0 3px #f08c00;z-index:4;animation:pulse .7s infinite alternate}
+.sq.sel::before{content:"";position:absolute;inset:0;background:#ffd43b;box-shadow:inset 0 0 0 4px #f08c00}
+.sq.hint::before{content:"";position:absolute;inset:0;background:#63e6be99;animation:pulse 1s infinite alternate}
+.sq.chk::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#ff2a2a 0,#ff2a2a99 40%,transparent 75%)}
+.sq.mv::after{content:"";position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:#3b2a8a66;z-index:2}
+.sq.cap::after{content:"";position:absolute;inset:4%;border-radius:50%;box-shadow:inset 0 0 0 5px #e0313199;z-index:2}
+@keyframes pulse{to{opacity:.4}}
+#status{min-height:30px;font-size:19px;font-weight:800;text-align:center;padding:0 10px;text-wrap:balance}
+#status .dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+#flash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);font-size:clamp(36px,9vw,64px);font-weight:800;
+  color:var(--gold);-webkit-text-stroke:2px #5f3dc4;text-shadow:0 6px 0 #5f3dc4;opacity:0;pointer-events:none;transition:.3s;z-index:20;white-space:nowrap}
+#flash.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.over{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1b1150cc;z-index:50;padding:14px;overflow:auto}
+.over[hidden]{display:none}
+.card{background:linear-gradient(180deg,#4c3bc9,#6a3fc8);border-radius:26px;padding:18px 20px;max-width:520px;width:100%;
+  box-shadow:0 14px 40px #0008,inset 0 0 0 3px #ffffff33;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;margin:auto}
+.card h2{margin:0;font-size:38px;line-height:1.05;color:var(--gold);text-wrap:balance}
+.card p{margin:0;font-size:17px;max-width:40ch}
+.lab{font-weight:800;font-size:17px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}
+.opt[aria-pressed=true]{background:var(--gold);color:#5a3b00}
+.modes .btn{flex:1 1 140px;display:flex;flex-direction:column;align-items:center;padding:8px 10px;line-height:1.15}
+.modes .btn small{font-weight:500;font-size:14px}
+.lv .btn{min-width:44px;padding:6px 8px}
+#lvName{font-weight:700;color:var(--gold);min-height:24px}
+input[type=text]{font:700 16px "Baloo 2",sans-serif;border:0;border-radius:12px;padding:8px 12px;min-height:44px;width:min(100%,200px);color:#3b2a8a}
+label.ck{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;cursor:pointer}
+label.ck input{width:24px;height:24px;accent-color:var(--gold)}
+details{width:100%;text-align:left;background:#ffffff1a;border-radius:14px;padding:6px 12px}
+details summary{cursor:pointer;font-weight:800;min-height:32px}
+details ul{margin:4px 0 6px;padding-left:20px}
+.promo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#1b1150aa;z-index:30;border-radius:14px}
+.promo[hidden]{display:none}
+.promo .card{width:auto}
+.promo .row button{width:72px;height:72px;padding:6px}
+.balls{display:flex;gap:4px;justify-content:center}
+.ball{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#74c0fc 40%,#1c7ed6);box-shadow:0 0 8px #a5d8ff}
+footer{font-size:14px;opacity:.9;padding:2px 10px 10px;text-align:center}
+@media(max-width:600px){h1{font-size:18px}header{justify-content:center}.tools .btn{padding:6px 10px;font-size:15px}
+  :root{--bs:min(96vw,max(300px,calc(100dvh - 250px)),620px)}.card h2{font-size:30px}}
+@media(prefers-reduced-motion:reduce){#board,.in{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="crys" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#74c0fc"/><stop offset="1" stop-color="#1c7ed6"/></radialGradient>
+    <g id="base"><rect x="10" y="35.5" width="25" height="5" rx="2.5"/></g>
+    <symbol id="p1" viewBox="0 0 45 45"><g style="fill:var(--f);stroke:var(--s);stroke-width:1.6;stroke-linejoin:round">
+      <use href="#base"/><path d="M15.5 36 C16 29 19 25 20 21.5 L25 21.5 C26 25 29 29 29.5 36 Z"/><circle cx="22.5" cy="15.5" r="6.5"/></g></symbol>
+    <symbol id="p2" viewBox="0 0 45 45"><g style="fill:var(--f);stroke:var(--s);stroke-width:1.6;stroke-linejoin:round">
+      <use href="#base"/><path d="M14 36 L32 36 C32.5 28 31 19 27.5 13.5 C25 9.5 21.5 8 18.5 8 L17.5 4.5 L15 9 C11.5 11 9.5 15 8.5 20 C8 23.5 10 25.5 12.5 24 L15.5 21.5 C17 22.5 19 22.5 21 21.5 C17 26.5 13.5 31 14 36 Z"/>
+      <path d="M27.5 13.5 C29.5 17 30 23 29 30" style="fill:none;stroke:var(--a);stroke-width:2.2"/><circle cx="16" cy="13.5" r="1.6" style="fill:var(--s);stroke:none"/></g></symbol>
+    <symbol id="p3" viewBox="0 0 45 45"><g style="fill:var(--f);stroke:var(--s);stroke-width:1.6;stroke-linejoin:round">
+      <use href="#base"/><path d="M18.5 30 L26.5 30 L29.5 36 L15.5 36 Z"/><path d="M22.5 10.5 C15 16 14 24 17 30 L28 30 C31 24 30 16 22.5 10.5 Z"/>
+      <path d="M25.5 16 L20.5 22.5" style="fill:none;stroke-width:2.2"/><circle cx="22.5" cy="7.5" r="3.2" style="fill:url(#crys)"/></g></symbol>
+    <symbol id="p4" viewBox="0 0 45 45"><g style="fill:var(--f);stroke:var(--s);stroke-width:1.6;stroke-linejoin:round">
+      <use href="#base"/><path d="M12.5 11 h4.5 v3.5 h3.5 v-3.5 h4 v3.5 h3.5 v-3.5 h4.5 v9 l-3 3 v10 l3 3 v2 h-20 v-2 l3 -3 v-10 l-3 -3 z"/>
+      <path d="M16 26 h13" style="fill:none;stroke:var(--a);stroke-width:2.2"/></g></symbol>
+    <symbol id="p5" viewBox="0 0 45 45"><g style="fill:var(--f);stroke:var(--s);stroke-width:1.6;stroke-linejoin:round">
+      <use href="#base"/><path d="M11.5 35 L9 15 L16 24.5 L18 12 L22.5 23 L27 12 L29 24.5 L36 15 L33.5 35 Z"/>
+      <path d="M11.5 30.5 h22" style="fill:none;stroke:var(--a);stroke-width:2.2"/>
+      <circle cx="9" cy="13.5" r="2.4"/><circle cx="18" cy="10.5" r="2.4"/><circle cx="27" cy="10.5" r="2.4"/><circle cx="36" cy="13.5" r="2.4"/>
+      <circle cx="22.5" cy="16" r="3.2" style="fill:url(#crys)"/></g></symbol>
+    <symbol id="p6" viewBox="0 0 45 45"><g style="fill:var(--f);stroke:var(--s);stroke-width:1.6;stroke-linejoin:round">
+      <use href="#base"/><path d="M11.5 35.5 L10.5 19 C14.5 22.5 18.5 22.5 22.5 17.5 C26.5 22.5 30.5 22.5 34.5 19 L33.5 35.5 Z"/>
+      <path d="M11 29.5 h23" style="fill:none;stroke:var(--a);stroke-width:2.6"/>
+      <circle cx="22.5" cy="10.5" r="6" style="fill:url(#crys)"/>
+      <path d="M22.5 7.3 l1 2.1 2.2.3 -1.6 1.5 .4 2.2 -2-1.1 -2 1.1 .4-2.2 -1.6-1.5 2.2-.3 z" style="fill:#ffd43b;stroke:#c77d00;stroke-width:.6"/></g></symbol>
+    <symbol id="hero" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#e03131"/><path d="M7 19 L10 5 L15 12 L20 2 L25 12 L30 5 L33 19 Z" fill="var(--hair,#1c7ed6)"/>
+      <circle cx="20" cy="22" r="11" fill="#ffd8a8"/><rect x="9" y="13.5" width="22" height="4.5" rx="1" fill="#e03131" stroke="#a51111" stroke-width=".8"/>
+      <circle cx="16" cy="22" r="1.7" fill="#222"/><circle cx="24" cy="22" r="1.7" fill="#222"/><path d="M16 27 Q20 30.5 24 27" stroke="#222" fill="none" stroke-width="1.6"/></symbol>
+    <symbol id="robot" viewBox="0 0 40 40"><line x1="20" y1="9" x2="20" y2="2" stroke="#d0bfff" stroke-width="2.5"/><circle cx="20" cy="3" r="2.8" fill="#ffd43b"/>
+      <circle cx="20" cy="23" r="16" fill="#5f3dc4"/><circle cx="20" cy="23" r="13" fill="#7950f2"/><rect x="8" y="17" width="24" height="11" rx="5.5" fill="#212529"/>
+      <circle cx="14.5" cy="22.5" r="2.8" fill="#63e6be"/><circle cx="25.5" cy="22.5" r="2.8" fill="#63e6be"/><ellipse cx="12" cy="35" rx="7" ry="3.5" fill="#fff"/><ellipse cx="17" cy="33.5" rx="5" ry="3.5" fill="#fff"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <h1>Nahil <b>World</b> · Échecs des cristaux</h1>
+  <div class="tools">
+    <button class="btn" id="bMenu">Menu</button>
+    <button class="btn" id="bUndo">Annuler</button>
+    <button class="btn" id="bHint">Conseil</button>
+    <button class="btn" id="bTurn">Tourner</button>
+  </div>
+</header>
+<main>
+  <div class="bar" id="barTop"></div>
+  <div id="wrap">
+    <div id="board" role="grid" aria-label="Plateau d'échecs"></div>
+    <div id="flash"></div>
+    <div class="promo" id="promo" hidden><div class="card"><p class="lab">Ton pion devient…</p><div class="row" id="promoRow"></div></div></div>
+  </div>
+  <div class="bar" id="barBot"></div>
+  <div id="status" aria-live="polite"></div>
+</main>
+<footer>Touche une pièce, puis une case avec un point. Un rond rouge = tu peux manger la pièce.<br>Clavier : flèches pour bouger le carré, Entrée ou Espace pour choisir, Échap pour annuler le choix, C = conseil, A = annuler le coup, T = tourner, M = menu.</footer>
+
+<div class="over" id="menu">
+  <div class="card">
+    <h2>Échecs des cristaux</h2>
+    <p>Protège ton roi et sa boule de cristal. Pour gagner, fais échec et mat au roi d'en face !</p>
+    <div class="lab">Comment on joue ?</div>
+    <div class="row modes">
+      <button class="btn opt" data-mode="2p">2 joueurs<small>chacun son tour</small></button>
+      <button class="btn opt" data-mode="robot">Contre Robo-Nuage<small>tout seul</small></button>
+      <button class="btn opt" data-mode="team">À deux contre Robo-Nuage<small>en équipe</small></button>
+    </div>
+    <div class="row" id="names">
+      <input type="text" id="n1" maxlength="14" aria-label="Nom du joueur 1" placeholder="Joueur 1">
+      <input type="text" id="n2" maxlength="14" aria-label="Nom du joueur 2" placeholder="Joueur 2">
+    </div>
+    <label class="ck" id="spinBox"><input type="checkbox" id="spin"> Le plateau tourne à chaque tour</label>
+    <div id="robotOpts" class="row">
+      <div class="lab">Niveau de Robo-Nuage</div>
+      <div class="row lv" id="lv"></div>
+      <div id="lvName"></div>
+      <div class="lab">Qui commence ?</div>
+      <div class="row" id="col">
+        <button class="btn opt" data-c="w">Je commence</button>
+        <button class="btn opt" data-c="b">Le robot commence</button>
+        <button class="btn opt" data-c="r">Au hasard</button>
+      </div>
+    </div>
+    <button class="btn big gold" id="bCont" hidden>Continuer ma partie</button>
+    <button class="btn big gold" id="bPlay">Jouer !</button>
+    <details>
+      <summary>Les règles en bref</summary>
+      <ul>
+        <li>Tes pièces sont rouges, celles d'en face sont violettes. Chacun joue un coup à son tour.</li>
+        <li><b>Échec</b> : ton roi est attaqué, tu dois le sauver tout de suite.</li>
+        <li><b>Échec et mat</b> : le roi ne peut plus être sauvé. La partie est gagnée !</li>
+        <li><b>Pat</b> : ce n'est pas ton tour d'être en échec, mais tu ne peux plus bouger. C'est égalité.</li>
+        <li><b>Roque</b> : le roi glisse de 2 cases vers une tour, et la tour saute de l'autre côté.</li>
+        <li><b>Prise en passant</b> : un pion qui avance de 2 cases à côté du tien peut être mangé comme s'il n'avait avancé que d'une case.</li>
+        <li><b>Promotion</b> : un pion qui arrive au bout du plateau se transforme en dame, tour, fou ou cavalier.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<div class="over" id="end" hidden>
+  <div class="card">
+    <h2 id="endT"></h2>
+    <div class="balls" id="endBalls"></div>
+    <p id="endP"></p>
+    <div class="row">
+      <button class="btn big gold" id="bAgain">Rejouer</button>
+      <button class="btn" id="bLook">Voir le plateau</button>
+      <button class="btn" id="bMenu2">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+// ====== LE CERVEAU DU JEU : règles des échecs + Robo-Nuage ======
+// Pièces : 1 pion, 2 cavalier, 3 fou, 4 tour, 5 dame, 6 roi. +8 = pièce violette.
+// Cases : 0 = a8 (en haut à gauche), 63 = h1 (en bas à droite).
+function Engine() {
+  const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
+  const VAL = [0, 100, 320, 330, 500, 900, 0];
+  const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  const KG = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  const DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]], ORTH = [[-1,0],[1,0],[0,-1],[0,1]];
+  const MATE = 100000, INF = 1e9;
+  // perte des droits de roque quand une pièce part de (ou arrive sur) ces cases
+  const CR = new Array(64).fill(15);
+  CR[60] = 12; CR[63] = 14; CR[56] = 13; CR[4] = 3; CR[7] = 11; CR[0] = 7;
+  // bonus de placement (tables de position, vues par les clairs)
+  const PS = [null,
+    [0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0],
+    [-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
+    [-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
+    [0,0,0,0,0,0,0,0,5,10,10,10,10,10,10,5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0],
+    [-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
+    [-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20]];
+  const KEND = [-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,20,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,20,30,30,20,-10,-30,-30,-30,0,0,0,0,-30,-30,-50,-30,-30,-30,-30,-30,-30,-50];
+
+  function start() {
+    const b = new Array(64).fill(0), back = [R, N, B, Q, K, B, N, R];
+    for (let c = 0; c < 8; c++) { b[c] = back[c] | 8; b[8 + c] = P | 8; b[48 + c] = P; b[56 + c] = back[c]; }
+    return { b, side: 0, cr: 15, ep: -1, half: 0, full: 1, k0: 60, k1: 4, stack: [] };
+  }
+  const on = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+
+  // la case sq est-elle attaquée par le camp "by" (0 = clairs, 8 = violets) ?
+  function attacked(s, sq, by) {
+    const b = s.b, r = sq >> 3, c = sq & 7;
+    const pr = by ? r - 1 : r + 1;
+    if (pr >= 0 && pr < 8) {
+      if (c > 0 && b[pr * 8 + c - 1] === (P | by)) return true;
+      if (c < 7 && b[pr * 8 + c + 1] === (P | by)) return true;
+    }
+    for (const [dr, dc] of KN) { const rr = r + dr, cc = c + dc; if (on(rr, cc) && b[rr * 8 + cc] === (N | by)) return true; }
+    for (const [dr, dc] of KG) { const rr = r + dr, cc = c + dc; if (on(rr, cc) && b[rr * 8 + cc] === (K | by)) return true; }
+    for (const [dr, dc] of DIAG) {
+      let rr = r + dr, cc = c + dc;
+      while (on(rr, cc)) { const p = b[rr * 8 + cc]; if (p) { if (p === (B | by) || p === (Q | by)) return true; break; } rr += dr; cc += dc; }
+    }
+    for (const [dr, dc] of ORTH) {
+      let rr = r + dr, cc = c + dc;
+      while (on(rr, cc)) { const p = b[rr * 8 + cc]; if (p) { if (p === (R | by) || p === (Q | by)) return true; break; } rr += dr; cc += dc; }
+    }
+    return false;
+  }
+  const inCheck = s => attacked(s, s.side ? s.k1 : s.k0, s.side ^ 8);
+
+  // fl : 0 normal, 1 prise en passant, 2 roque, 3 pion avance de 2
+  const mv = (f, t, pc, cap, pr, fl) => ({ f, t, pc, cap, pr, fl });
+
+  function gen(s, caps) {
+    const b = s.b, me = s.side, op = me ^ 8, out = [];
+    for (let i = 0; i < 64; i++) {
+      const p = b[i];
+      if (!p || (p & 8) !== me) continue;
+      const t = p & 7, r = i >> 3, c = i & 7;
+      if (t === P) {
+        const dir = me ? 1 : -1, nr = r + dir, last = me ? 7 : 0, home = me ? 1 : 6;
+        const promo = (to, cap) => { for (const pr of [Q, N, R, B]) out.push(mv(i, to, p, cap, pr, 0)); };
+        const fw = nr * 8 + c;
+        if (!b[fw]) {
+          if (nr === last) promo(fw, 0);
+          else if (!caps) {
+            out.push(mv(i, fw, p, 0, 0, 0));
+            if (r === home && !b[fw + dir * 8]) out.push(mv(i, fw + dir * 8, p, 0, 0, 3));
+          }
+        }
+        for (const dc of [-1, 1]) {
+          const cc = c + dc; if (cc < 0 || cc > 7) continue;
+          const to = nr * 8 + cc, q = b[to];
+          if (q && (q & 8) === op) { if (nr === last) promo(to, q); else out.push(mv(i, to, p, q, 0, 0)); }
+          else if (to === s.ep) out.push(mv(i, to, p, P | op, 0, 1));
+        }
+      } else if (t === N || t === K) {
+        for (const [dr, dc] of (t === N ? KN : KG)) {
+          const rr = r + dr, cc = c + dc; if (!on(rr, cc)) continue;
+          const to = rr * 8 + cc, q = b[to];
+          if (!q) { if (!caps) out.push(mv(i, to, p, 0, 0, 0)); }
+          else if ((q & 8) === op) out.push(mv(i, to, p, q, 0, 0));
+        }
+        if (t === K && !caps) {
+          if (me === 0 && i === 60) {
+            if ((s.cr & 1) && !b[61] && !b[62] && b[63] === R && !attacked(s, 60, op) && !attacked(s, 61, op) && !attacked(s, 62, op)) out.push(mv(60, 62, p, 0, 0, 2));
+            if ((s.cr & 2) && !b[59] && !b[58] && !b[57] && b[56] === R && !attacked(s, 60, op) && !attacked(s, 59, op) && !attacked(s, 58, op)) out.push(mv(60, 58, p, 0, 0, 2));
+          }
+          if (me === 8 && i === 4) {
+            if ((s.cr & 4) && !b[5] && !b[6] && b[7] === (R | 8) && !attacked(s, 4, op) && !attacked(s, 5, op) && !attacked(s, 6, op)) out.push(mv(4, 6, p, 0, 0, 2));
+            if ((s.cr & 8) && !b[3] && !b[2] && !b[1] && b[0] === (R | 8) && !attacked(s, 4, op) && !attacked(s, 3, op) && !attacked(s, 2, op)) out.push(mv(4, 2, p, 0, 0, 2));
+          }
+        }
+      } else {
+        const dirs = t === B ? DIAG : t === R ? ORTH : DIAG.concat(ORTH);
+        for (const [dr, dc] of dirs) {
+          let rr = r + dr, cc = c + dc;
+          while (on(rr, cc)) {
+            const to = rr * 8 + cc, q = b[to];
+            if (!q) { if (!caps) out.push(mv(i, to, p, 0, 0, 0)); }
+            else { if ((q & 8) === op) out.push(mv(i, to, p, q, 0, 0)); break; }
+            rr += dr; cc += dc;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  const ROOK = { 62: [63, 61], 58: [56, 59], 6: [7, 5], 2: [0, 3] };
+  function make(s, m) {
+    const b = s.b;
+    s.stack.push([s.cr, s.ep, s.half, s.k0, s.k1]);
+    b[m.f] = 0;
+    b[m.t] = m.pr ? (m.pr | s.side) : m.pc;
+    if (m.fl === 1) b[m.t + (s.side ? -8 : 8)] = 0;
+    if (m.fl === 2) { const [rf, rt] = ROOK[m.t]; b[rt] = b[rf]; b[rf] = 0; }
+    if ((m.pc & 7) === K) { if (s.side) s.k1 = m.t; else s.k0 = m.t; }
+    s.cr &= CR[m.f] & CR[m.t];
+    s.ep = m.fl === 3 ? (m.f + m.t) >> 1 : -1;
+    s.half = (m.cap || (m.pc & 7) === P) ? 0 : s.half + 1;
+    if (s.side) s.full++;
+    s.side ^= 8;
+  }
+  function unmake(s, m) {
+    const b = s.b;
+    s.side ^= 8;
+    if (s.side) s.full--;
+    [s.cr, s.ep, s.half, s.k0, s.k1] = s.stack.pop();
+    b[m.f] = m.pc;
+    if (m.fl === 1) { b[m.t] = 0; b[m.t + (s.side ? -8 : 8)] = m.cap; }
+    else b[m.t] = m.cap;
+    if (m.fl === 2) { const [rf, rt] = ROOK[m.t]; b[rf] = b[rt]; b[rt] = 0; }
+  }
+  function legal(s) {
+    const me = s.side, out = [];
+    for (const m of gen(s, false)) {
+      make(s, m);
+      if (!attacked(s, me ? s.k1 : s.k0, s.side)) out.push(m);
+      unmake(s, m);
+    }
+    return out;
+  }
+  const key = s => s.b.join('') + '|' + s.side + '|' + s.cr + '|' + s.ep;
+
+  function evaluate(s) {
+    const b = s.b; let sc = 0, npm = 0;
+    for (let i = 0; i < 64; i++) { const t = b[i] & 7; if (t > 1 && t < 6) npm += VAL[t]; }
+    const end = npm <= 1400;
+    for (let i = 0; i < 64; i++) {
+      const p = b[i]; if (!p) continue;
+      const t = p & 7, w = !(p & 8), idx = w ? i : i ^ 56;
+      const v = VAL[t] + (t === K ? (end ? KEND : PS[K])[idx] : PS[t][idx]);
+      sc += w ? v : -v;
+    }
+    if (end && Math.abs(sc) > 200) {
+      // pour finir la partie : pousser le roi perdant vers le bord
+      const lk = sc > 0 ? s.k1 : s.k0, wk = sc > 0 ? s.k0 : s.k1;
+      const lr = lk >> 3, lc = lk & 7;
+      const cd = Math.max(3 - lr, lr - 4) + Math.max(3 - lc, lc - 4);
+      const kd = Math.abs(lr - (wk >> 3)) + Math.abs(lc - (wk & 7));
+      const bonus = cd * 12 + (14 - kd) * 5;
+      sc += sc > 0 ? bonus : -bonus;
+    }
+    return s.side ? -sc : sc;
+  }
+
+  let deadline = 0, stop = false, nodes = 0;
+  const tick = () => { if ((++nodes & 1023) === 0 && Date.now() > deadline) stop = true; return stop; };
+  function order(ms, first) {
+    for (const m of ms) m.o = (m.cap ? VAL[m.cap & 7] * 10 - VAL[m.pc & 7] / 10 + 1000 : 0) + (m.pr === Q ? 9000 : 0) + (first && m.f === first.f && m.t === first.t && m.pr === first.pr ? 1e6 : 0);
+    ms.sort((a, b) => b.o - a.o);
+    return ms;
+  }
+  function qs(s, a, bt, d) {
+    if (tick()) return 0;
+    const st = evaluate(s);
+    if (st >= bt) return bt;
+    if (st > a) a = st;
+    if (d > 8) return a;
+    const me = s.side;
+    for (const m of order(gen(s, true))) {
+      make(s, m);
+      if (attacked(s, me ? s.k1 : s.k0, s.side)) { unmake(s, m); continue; }
+      const v = -qs(s, -bt, -a, d + 1);
+      unmake(s, m);
+      if (stop) return 0;
+      if (v >= bt) return bt;
+      if (v > a) a = v;
+    }
+    return a;
+  }
+  function ab(s, depth, a, bt, ply, useQ) {
+    if (tick()) return 0;
+    const chk = inCheck(s);
+    if (chk && depth < 1 && ply < 12) depth = 1; // en échec : on regarde un coup de plus
+    if (depth <= 0) return useQ ? qs(s, a, bt, 0) : evaluate(s);
+    if (s.half >= 100) return 0;
+    const me = s.side; let any = false;
+    for (const m of order(gen(s, false))) {
+      make(s, m);
+      if (attacked(s, me ? s.k1 : s.k0, s.side)) { unmake(s, m); continue; }
+      any = true;
+      const v = -ab(s, depth - 1, -bt, -a, ply + 1, useQ);
+      unmake(s, m);
+      if (stop) return 0;
+      if (v >= bt) return bt;
+      if (v > a) a = v;
+    }
+    if (!any) return chk ? -MATE + ply : 0;
+    return a;
+  }
+
+  // Les 10 niveaux de Robo-Nuage : profondeur, regard sur les prises, "étourderie", temps max
+  const LV = [null, null,
+    { d: 1, q: 0, n: 260 }, { d: 1, q: 1, n: 130 }, { d: 2, q: 0, n: 90 }, { d: 2, q: 1, n: 40 },
+    { d: 3, q: 1, n: 15 }, { d: 3, q: 1, n: 0, t: 2000 }, { d: 4, q: 1, n: 0, t: 2500 },
+    { d: 5, q: 1, n: 0, t: 3000 }, { d: 8, q: 1, n: 0, t: 4000 }];
+
+  function think(s, level, seen) {
+    s.stack = [];
+    const ms = legal(s);
+    if (!ms.length) return null;
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    if (level <= 1) { const caps = ms.filter(m => m.cap); return caps.length && Math.random() < 0.5 ? pick(caps) : pick(ms); }
+    const cfg = LV[Math.min(10, level)];
+    deadline = Date.now() + (cfg.t || 8000); stop = false; nodes = 0;
+    let list = order(ms.slice()), scored = null;
+    for (let d = 1; d <= cfg.d; d++) {
+      const cur = []; let a = -INF;
+      for (const m of list) {
+        make(s, m);
+        let v;
+        if (seen && seen[key(s)]) v = 0; // position déjà vue : ce serait une égalité
+        else v = -ab(s, d - 1, -INF, cfg.n ? INF : -a, 1, cfg.q);
+        unmake(s, m);
+        if (stop) break;
+        cur.push({ m, v });
+        if (v > a) a = v;
+      }
+      if (stop) {
+        if (cur.length) { cur.sort((x, y) => y.v - x.v); list = [cur[0].m].concat(list.filter(m => m !== cur[0].m)); }
+        break;
+      }
+      cur.sort((x, y) => y.v - x.v);
+      scored = cur; list = cur.map(x => x.m);
+      if (a >= MATE - 100) break;
+    }
+    if (cfg.n && scored) {
+      let best = null, bv = -INF;
+      for (const x of scored) { const v = x.v + Math.random() * cfg.n; if (v > bv) { bv = v; best = x.m; } }
+      return best;
+    }
+    return list[0];
+  }
+
+  return { start, legal, make, unmake, inCheck, attacked, key, think, gen };
+}
+
+</script>
+<script>
+{
+// ====== L'APPLICATION ======
+const E = Engine();
+const $ = id => document.getElementById(id);
+const boardEl = $('board');
+const PNAME = ['', 'pion', 'cavalier', 'fou', 'tour', 'dame', 'roi'];
+const LVNAME = ['', 'Bébé robot', 'Robot tout neuf', 'Robot curieux', 'Robot malin', 'Robot rusé',
+  'Robot costaud', 'Robot stratège', 'Robot champion', 'Robot génie', 'Super Robo-Nuage'];
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- réglages gardés en mémoire ----
+let opts = { mode: '2p', level: 3, color: 'w', spin: true, n1: 'Nahil', n2: 'Joueur 2' };
+try { Object.assign(opts, JSON.parse(localStorage.getItem('nahil-echecs') || '{}')); } catch (e) {}
+const saveOpts = () => { try { localStorage.setItem('nahil-echecs', JSON.stringify(opts)); } catch (e) {} };
+
+// ---- les 64 cases ----
+const sqs = [];
+for (let i = 0; i < 64; i++) {
+  const d = document.createElement('button');
+  d.className = 'sq'; d.dataset.i = i; d.setAttribute('role', 'gridcell');
+  boardEl.appendChild(d); sqs.push(d);
+}
+const pieceSVG = p => `<svg viewBox="0 0 45 45" aria-hidden="true"><use href="#p${p & 7}"/></svg>`;
+const sqName = i => 'abcdefgh'[i & 7] + (8 - (i >> 3));
+
+const SAVE = NWP('echecs');
+let G = null, worker = null, reqId = 0, token = 0;
+const pending = {};
+
+// ---- Robo-Nuage réfléchit dans un "travailleur" pour ne pas bloquer l'écran ----
+function ask(payload, cb) {
+  const id = ++reqId; pending[id] = { payload, cb };
+  if (worker === null) {
+    try {
+      const src = 'const E=(' + Engine.toString() + ')();onmessage=e=>{const d=e.data;postMessage({id:d.id,m:E.think(d.s,d.level,d.seen)})};';
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      worker.onmessage = e => { const p = pending[e.data.id]; delete pending[e.data.id]; if (p) p.cb(e.data.m); };
+      worker.onerror = () => { worker = false; for (const k in pending) local(+k); };
+    } catch (e) { worker = false; }
+  }
+  if (worker) worker.postMessage(Object.assign({ id }, payload)); else local(id);
+}
+function local(id) {
+  setTimeout(() => { const p = pending[id]; if (!p) return; delete pending[id]; p.cb(E.think(restore(p.payload.s), p.payload.level, p.payload.seen)); }, 30);
+}
+function stopThinking() {
+  token++;
+  for (const k in pending) delete pending[k];
+  if (worker) { worker.terminate(); worker = null; }
+  if (G) G.thinking = false;
+}
+const snap = s => ({ b: s.b.slice(), side: s.side, cr: s.cr, ep: s.ep, half: s.half, full: s.full, k0: s.k0, k1: s.k1, stack: [] });
+const restore = o => Object.assign(snap(o), { b: o.b.slice() });
+const seenMap = () => { const m = {}; G.keys.forEach(k => m[k] = (m[k] || 0) + 1); return m; };
+
+// ---- qui joue ? ----
+// mes pièces (joueur 1 ou l'équipe) sont rouges, celles d'en face sont violettes
+const colOf = side => side === (G.mode === '2p' ? 0 : G.human) ? 'r' : 'v';
+const robotSide = () => G.mode === '2p' ? -1 : G.human ^ 8;
+const humanTurn = () => G && !G.over && !G.thinking && G.s.side !== robotSide();
+function nameOf(side) {
+  if (G.mode === '2p') return side ? opts.n2 : opts.n1;
+  if (side === robotSide()) return 'Robo-Nuage';
+  if (G.mode === 'team') return G.hist.filter(h => h.side === side).length % 2 ? opts.n2 : opts.n1;
+  return opts.n1;
+}
+function barName(side) {
+  if (G.mode === 'team' && side !== robotSide()) return opts.n1 + ' & ' + opts.n2;
+  if (side === robotSide()) return 'Robo-Nuage · niv. ' + G.level;
+  return nameOf(side);
+}
+
+// ---- nouvelle partie ----
+function newGame() {
+  stopThinking();
+  const human = opts.color === 'r' ? (Math.random() < .5 ? 0 : 8) : opts.color === 'b' ? 8 : 0;
+  G = { s: E.start(), mode: opts.mode, level: opts.level, human, hist: [], keys: [], sel: -1, targets: [],
+        last: null, hint: null, over: null, thinking: false, angle: G ? G.angle : 0 };
+  G.cur = human === 8 && opts.mode !== '2p' ? 12 : 52; G.kb = false;
+  G.keys.push(E.key(G.s));
+  orient(G.mode === '2p' ? 0 : human, true);
+  $('menu').hidden = true; $('end').hidden = true;
+  render(); next();
+}
+
+// ---- garder la partie ----
+function keep() {
+  if (G.over || !G.hist.length) { SAVE.clear(); return; }
+  SAVE.set({ s: G.s, mode: G.mode, level: G.level, human: G.human, hist: G.hist, keys: G.keys, last: G.last, n1: opts.n1, n2: opts.n2 });
+}
+function resumeGame() {
+  const d = SAVE.get(); if (!d) return;
+  stopThinking();
+  opts.n1 = d.n1 || opts.n1; opts.n2 = d.n2 || opts.n2;
+  G = { s: d.s, mode: d.mode, level: d.level, human: d.human, hist: d.hist, keys: d.keys, sel: -1, targets: [],
+        last: d.last, hint: null, over: null, thinking: false, angle: G ? G.angle : 0, kb: false };
+  G.cur = G.human === 8 && G.mode !== '2p' ? 12 : 52;
+  orient(G.mode === '2p' ? (opts.spin ? G.s.side : 0) : G.human, true);
+  $('menu').hidden = true; $('end').hidden = true;
+  render(); next();
+}
+
+// ---- le plateau tourne ----
+const flipped = () => ((G.angle / 180) % 2 + 2) % 2 === 1;
+function orient(bottom, now) {
+  if ((bottom === 8) !== flipped()) {
+    G.angle += 180;
+    document.documentElement.style.setProperty('--rot', G.angle + 'deg');
+    setTimeout(() => G && render(), now ? 0 : 920); // les lettres a-h et 1-8 changent de côté
+  }
+}
+
+// ---- dessiner ----
+function render(anim) {
+  const s = G.s, fl = flipped();
+  const chk = E.inCheck(s) ? (s.side ? s.k1 : s.k0) : -1;
+  for (let i = 0; i < 64; i++) {
+    const p = s.b[i], r = i >> 3, c = i & 7, tg = G.targets.find(m => m.t === i);
+    const cls = ['sq', (r + c) % 2 ? 'dk' : 'lt'];
+    if (G.last && (G.last.f === i || G.last.t === i)) cls.push('last');
+    if (G.sel === i) cls.push('sel');
+    if (G.hint && (G.hint.f === i || G.hint.t === i)) cls.push('hint');
+    if (i === chk) cls.push('chk');
+    if (tg) cls.push(p || tg.fl === 1 ? 'cap' : 'mv');
+    let h = '<div class="in">';
+    if (p) h += `<div class="pc ${colOf(p & 8)}">${pieceSVG(p)}</div>`;
+    if (r === (fl ? 0 : 7)) h += `<span class="lbl f">${'abcdefgh'[c]}</span>`;
+    if (c === (fl ? 7 : 0)) h += `<span class="lbl r">${8 - r}</span>`;
+    sqs[i].className = cls.join(' ');
+    sqs[i].innerHTML = h + '</div>' + (G.kb && G.cur === i ? '<span class="cursor"></span>' : '');
+    sqs[i].setAttribute('aria-label', sqName(i) + (p ? ' ' + PNAME[p & 7] + (colOf(p & 8) === 'r' ? ' rouge' : ' violet') : ''));
+  }
+  if (anim) { slide(anim.f, anim.t); if (anim.fl === 2) slide(...({62:[63,61],58:[56,59],6:[7,5],2:[0,3]})[anim.t]); }
+  refresh();
+}
+function refresh() { bars(); status(); $('bUndo').disabled = !G.hist.length; $('bHint').disabled = !humanTurn(); }
+function slide(f, t) {
+  const w = boardEl.clientWidth / 8, el = sqs[t].querySelector('.in');
+  el.style.transition = 'none';
+  el.style.translate = `${((f & 7) - (t & 7)) * w}px ${((f >> 3) - (t >> 3)) * w}px`;
+  sqs[t].classList.add('top');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.transition = ''; el.style.translate = '0px 0px';
+    setTimeout(() => sqs[t].classList.remove('top'), 320);
+  }));
+}
+// pièces mangées : on compare avec la boîte de départ
+function lost(side) {
+  const start = [0, 8, 2, 2, 2, 1], have = [0, 0, 0, 0, 0, 0, 0];
+  G.s.b.forEach(p => { if (p && (p & 8) === side) have[p & 7]++; });
+  const out = []; let pts = 0;
+  for (const t of [5, 4, 3, 2, 1]) { const n = Math.max(0, start[t] - have[t]); for (let k = 0; k < n; k++) out.push(t); }
+  [0, 1, 3, 3, 5, 9].forEach((v, t) => pts += v * have[t]);
+  return { out, pts };
+}
+function bars() {
+  const fl = flipped();
+  [['barTop', fl ? 0 : 8], ['barBot', fl ? 8 : 0]].forEach(([id, side]) => {
+    const robot = side === robotSide();
+    const av = robot ? '<svg class="av"><use href="#robot"/></svg>'
+      : `<svg class="av" style="--hair:${side && G.mode === '2p' ? '#f08c00' : '#1c7ed6'}"><use href="#hero"/></svg>`;
+    const eaten = lost(side ^ 8), mine = lost(side);
+    const adv = mine.pts - eaten.pts;
+    $(id).innerHTML = av + `<span class="nm">${esc(barName(side))}</span><span class="cap ${colOf(side ^ 8)}">` +
+      eaten.out.map(t => pieceSVG(t)).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '') + '</span>';
+    $(id).classList.toggle('on', !G.over && G.s.side === side);
+  });
+}
+function status() {
+  const s = G.s, el = $('status');
+  if (G.over) { el.textContent = G.over.t; return; }
+  const who = nameOf(s.side), col = colOf(s.side) === 'r' ? 'rouges' : 'violettes';
+  if (G.thinking) { el.innerHTML = 'Robo-Nuage réfléchit<span class="dots"></span>'; return; }
+  el.textContent = E.inCheck(s) ? `Échec ! ${who}, sauve ton roi !` : `À toi, ${who} ! (pièces ${col})`;
+}
+function flash(t) {
+  const f = $('flash'); f.textContent = t; f.classList.add('on');
+  clearTimeout(flash.tm); flash.tm = setTimeout(() => f.classList.remove('on'), 900);
+}
+
+// ---- jouer un coup ----
+function play(m) {
+  G.hist.push({ snap: snap(G.s), m, side: G.s.side, last: G.last });
+  E.make(G.s, m); G.s.stack = [];
+  G.keys.push(E.key(G.s));
+  G.last = m; G.sel = -1; G.targets = []; G.hint = null;
+  checkEnd();
+  keep();
+  render(m);
+  if (G.over) { setTimeout(showEnd, 900); return; }
+  if (E.inCheck(G.s)) flash('Échec !');
+  next();
+}
+function next() {
+  if (G.over) return;
+  if (G.mode === '2p') { if (opts.spin) setTimeout(() => G && !G.over && orient(G.s.side), 600); }
+  else if (G.s.side === robotSide()) robotMove();
+  else if (G.mode === 'team' && G.hist.length) setTimeout(() => G && flash('À ' + nameOf(G.s.side) + ' !'), 1000);
+  refresh();
+}
+function robotMove() {
+  const tk = token, t0 = Date.now();
+  G.thinking = true; refresh();
+  ask({ s: snap(G.s), level: G.level, seen: seenMap() }, m => {
+    if (tk !== token) return;
+    setTimeout(() => {
+      if (tk !== token) return;
+      G.thinking = false;
+      const ms = E.legal(G.s);
+      play((m && ms.find(x => x.f === m.f && x.t === m.t && x.pr === m.pr)) || ms[0]);
+    }, Math.max(0, 600 - (Date.now() - t0)));
+  });
+}
+function checkEnd() {
+  const s = G.s, ms = E.legal(s);
+  const rep = G.keys.filter(k => k === G.keys[G.keys.length - 1]).length;
+  const rest = s.b.filter(p => p && (p & 7) !== 6);
+  if (!ms.length && E.inCheck(s)) G.over = { win: s.side ^ 8, t: 'Échec et mat !' };
+  else if (!ms.length) G.over = { t: 'Pat !', p: "Le roi n'est pas en échec mais personne ne peut bouger. C'est égalité !" };
+  else if (s.half >= 100) G.over = { t: 'Égalité', p: '50 coups de suite sans manger de pièce ni bouger de pion.' };
+  else if (rep >= 3) G.over = { t: 'Égalité', p: 'La même position est revenue 3 fois.' };
+  else if (!rest.length || (rest.length === 1 && [2, 3].includes(rest[0] & 7))) G.over = { t: 'Égalité', p: "Il ne reste plus assez de pièces pour faire échec et mat." };
+}
+function showEnd() {
+  const o = G.over; if (!o) return;
+  let p = o.p, balls = 0;
+  if (o.win !== undefined) {
+    const w = o.win;
+    if (w === robotSide()) p = `Robo-Nuage gagne cette fois. Essaie encore, ou choisis un niveau plus facile !`;
+    else if (G.mode === 'team') { p = `Bravo l'équipe ! ${opts.n1} et ${opts.n2} ont battu Robo-Nuage niveau ${G.level} !`; balls = 7; }
+    else if (G.mode === 'robot') { p = `Bravo ${opts.n1} ! Tu as battu Robo-Nuage niveau ${G.level} et gagné les 7 boules de cristal !`; balls = 7; }
+    else { p = `${nameOf(w)} gagne la partie ! Bravo !`; balls = 7; }
+  }
+  $('endT').textContent = o.t; $('endP').textContent = p;
+  $('endBalls').innerHTML = '<span class="ball"></span>'.repeat(balls);
+  $('end').hidden = false; $('bAgain').focus();
+}
+
+// ---- les clics sur le plateau ----
+boardEl.addEventListener('click', e => { const sq = e.target.closest('.sq'); if (sq) { G.cur = +sq.dataset.i; pick(G.cur); } });
+function pick(i) {
+  if (!humanTurn() || !$('promo').hidden) return;
+  const p = G.s.b[i];
+  const ms = G.targets.filter(m => m.t === i);
+  if (G.sel >= 0 && ms.length) { if (ms.length > 1) choosePromo(ms); else play(ms[0]); return; }
+  if (p && (p & 8) === G.s.side && G.sel !== i) { G.sel = i; G.targets = E.legal(G.s).filter(m => m.f === i); }
+  else { G.sel = -1; G.targets = []; }
+  render();
+}
+function choosePromo(ms) {
+  const side = colOf(G.s.side);
+  $('promoRow').innerHTML = [5, 4, 3, 2].map(t =>
+    `<button class="btn ${side}" data-t="${t}" aria-label="${PNAME[t]}">${pieceSVG(t)}</button>`).join('');
+  $('promo').hidden = false;
+  $('promoRow').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('promo').hidden = true; play(ms.find(m => m.pr === +b.dataset.t));
+  };
+  $('promoRow').querySelector('button').focus();
+}
+
+// ---- les boutons ----
+$('bUndo').onclick = () => {
+  if (!G || !G.hist.length) return;
+  stopThinking();
+  do {
+    const h = G.hist.pop(); G.keys.pop();
+    G.s = restore(h.snap); G.last = h.last;
+  } while (G.hist.length && G.s.side === robotSide());
+  G.over = null; G.sel = -1; G.targets = []; G.hint = null; $('end').hidden = true;
+  if (G.mode === '2p' && opts.spin) orient(G.s.side);
+  keep();
+  render(); next();
+};
+$('bHint').onclick = () => {
+  if (!humanTurn()) return;
+  const n = G.hist.length; $('bHint').disabled = true; $('status').textContent = 'Robo-Nuage cherche un bon coup pour toi…';
+  ask({ s: snap(G.s), level: 7, seen: seenMap() }, m => {
+    if (!G || G.hist.length !== n || !m) return;
+    G.hint = m; G.sel = -1; G.targets = []; render();
+  });
+};
+$('bTurn').onclick = () => { if (G) { G.angle += 180; document.documentElement.style.setProperty('--rot', G.angle + 'deg'); setTimeout(render, 920); } };
+$('bMenu').onclick = $('bMenu2').onclick = () => { $('end').hidden = true; openMenu(); };
+$('bAgain').onclick = newGame;
+$('bLook').onclick = () => { $('end').hidden = true; };
+
+// ---- le menu ----
+$('lv').innerHTML = Array.from({ length: 10 }, (_, k) => `<button class="btn opt" data-l="${k + 1}">${k + 1}</button>`).join('');
+function syncMenu() {
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === opts.mode));
+  document.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.l === opts.level));
+  document.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === opts.color));
+  $('lvName').textContent = 'Niveau ' + opts.level + ' : ' + LVNAME[opts.level];
+  $('robotOpts').hidden = opts.mode === '2p';
+  $('spinBox').hidden = opts.mode !== '2p';
+  $('n2').hidden = opts.mode === 'robot';
+  $('spin').checked = opts.spin;
+  $('col').previousElementSibling.textContent = opts.mode === 'team' ? 'Qui commence ?' : 'Qui commence ?';
+}
+function showCont() { const d = SAVE.get(); $('bCont').hidden = !d; $('bPlay').textContent = d ? 'Nouvelle partie' : 'Jouer !'; if (d) $('bCont').textContent = 'Continuer ma partie (' + d.hist.length + ' coups joués)'; }
+SAVE.onFound(() => { if (!$('menu').hidden) showCont(); });
+$('bCont').onclick = resumeGame;
+function openMenu() { showCont(); $('n1').value = opts.n1; $('n2').value = opts.n2; syncMenu(); $('menu').hidden = false; }
+$('menu').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mode) opts.mode = b.dataset.mode;
+  if (b.dataset.l) opts.level = +b.dataset.l;
+  if (b.dataset.c) opts.color = b.dataset.c;
+  syncMenu();
+});
+$('spin').onchange = () => { opts.spin = $('spin').checked; };
+$('bPlay').onclick = () => {
+  opts.n1 = $('n1').value.trim() || 'Joueur 1';
+  opts.n2 = $('n2').value.trim() || 'Joueur 2';
+  saveOpts(); SAVE.clear(); newGame();
+};
+// ---- jouer au clavier ----
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !G) return;
+  const promoOpen = !$('promo').hidden;
+  if (promoOpen) { // choisir la nouvelle pièce avec les flèches + Entrée
+    const bs = [...$('promoRow').querySelectorAll('button')], k = bs.indexOf(document.activeElement);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { bs[(k + 1) % bs.length].focus(); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { bs[(k + bs.length - 1) % bs.length].focus(); e.preventDefault(); }
+    if (e.key === 'Escape') { $('promo').hidden = true; G.sel = -1; G.targets = []; render(); }
+    return;
+  }
+  if (!$('menu').hidden || !$('end').hidden || e.target.tagName === 'INPUT') return;
+  const fl = flipped(), r = G.cur >> 3, c = G.cur & 7;
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    let [dr, dc] = moves[e.key]; if (fl) { dr = -dr; dc = -dc; } // plateau tourné : les flèches suivent l'écran
+    if (G.kb) G.cur = Math.min(7, Math.max(0, r + dr)) * 8 + Math.min(7, Math.max(0, c + dc));
+    G.kb = true; render(); return;
+  }
+  const onSq = !document.activeElement || document.activeElement === document.body || document.activeElement.classList.contains('sq');
+  if ((e.key === 'Enter' || e.key === ' ') && onSq) { e.preventDefault(); G.kb = true; pick(G.cur); return; }
+  if (e.key === 'Escape') { G.sel = -1; G.targets = []; render(); return; }
+  const k = e.key.toLowerCase();
+  if (k === 'c') $('bHint').click();
+  else if (k === 'a' || k === 'u' || e.key === 'Backspace') { e.preventDefault(); $('bUndo').click(); }
+  else if (k === 't') $('bTurn').click();
+  else if (k === 'm') $('bMenu').click();
+});
+// la souris cache le carré du clavier
+boardEl.addEventListener('pointerdown', () => { if (G.kb) { G.kb = false; } });
+
+// au début : un plateau prêt derrière le menu
+G = { s: E.start(), mode: '2p', human: 0, hist: [], keys: [], sel: -1, targets: [], last: null, hint: null, over: null, angle: 0, level: 1, cur: 52, kb: false };
+render(); openMenu();
+}
+</script>
+</body>
+</html>

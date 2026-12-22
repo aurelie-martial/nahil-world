@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>La Base des Zinzins</title>
+<meta name="claude:search" content="Un jeu de Nahil World : des créatures zinzines défilent sur un tapis. On les achète, elles rapportent des pièces dans sa base, on peut chiper celles des bases voisines, et sa propre base est protégée.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--gold:#ffd43b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{color:#fff;font:16px/1.35 "Baloo 2",system-ui,sans-serif;background:#2b1d6b;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;top:8px;left:8px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.money{background:rgba(20,16,60,.78);border:2px solid var(--gold);border-radius:14px;padding:4px 12px;font-weight:800;font-size:22px;line-height:1.1}
+.money small{display:block;font-size:14px;color:#b2f2bb}
+.title{font-weight:800;font-size:15px;opacity:.9;text-shadow:0 2px 0 #0006}
+.btns{position:fixed;right:12px;bottom:14px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.btn{font:800 17px "Baloo 2",sans-serif;border:0;border-radius:16px;padding:8px 14px;min-height:48px;background:#fff;color:#3b2a8a;box-shadow:0 4px 0 #0004;cursor:pointer;touch-action:manipulation}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0004}
+.btn[disabled]{opacity:.55}
+#act{background:var(--gold);color:#5a3b00;font-size:19px;min-height:64px;max-width:min(300px,60vw);display:none}
+#lock{background:#ff8787;color:#fff}
+#lock.on{background:#e64980}
+.toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:#fff;color:#3b2a8a;border-radius:16px;padding:8px 16px;font-weight:800;font-size:18px;display:none;text-align:center;box-shadow:0 6px 0 #0003;pointer-events:none;max-width:90vw;z-index:5}
+.over{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:#2b1d6bdd;padding:20px;z-index:6}
+.over h2{margin:0;font-size:40px;line-height:1.05;color:var(--gold)}
+.over p{margin:0;font-size:18px;max-width:420px}
+.go{font:800 22px "Baloo 2",sans-serif;border:0;border-radius:16px;padding:10px 30px;background:var(--gold);color:#5a3b00;box-shadow:0 4px 0 #0003;cursor:pointer}
+.back{position:fixed;left:8px;bottom:10px;color:#fff;font-weight:700;text-decoration:none;background:rgba(20,16,60,.6);padding:4px 10px;border-radius:10px;font-size:14px}
+.go:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="La carte avec ta base, le tapis des Zinzins et les bases voisines"></canvas>
+<div class="hud"><div class="money">💰 <span id="mo">0</span><small>+<span id="inc">0</span> /s</small></div><div class="title">La Base des Zinzins</div></div>
+<div class="btns">
+  <button class="btn" id="up">⬆️ Agrandir</button>
+  <button class="btn" id="lock" hidden>🔒 Porte laser</button>
+  <button class="btn" id="act">Acheter</button>
+</div>
+<div class="toast" id="toast"></div>
+<div class="over" id="over"><h2>La Base des Zinzins</h2>
+<p>Des Zinzins rigolos défilent sur le tapis rouge. <b>Achète-les</b> : ils vont dans ta base et te rapportent des pièces 💰. Marche sur leur socle pour ramasser l'argent.</p>
+<p>Va <b>chiper</b> les Zinzins des bases voisines, mais attention : leurs gardiens vont te courir après ! Ta base est <b>protégée</b> : personne ne peut voler tes Zinzins ! 🛡️</p>
+<p style="font-size:15px;opacity:.9">Clavier : flèches ou ZQSD, Espace pour l'action. Tablette : glisse le doigt pour marcher.</p>
+<button class="go" id="go">Jouer !</button></div>
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+{
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const WW=1600,WH=1250;
+/* ---------- Les Zinzins (créatures inventées) ---------- */
+const RAR=[{n:'Commun',c:'#adb5bd',w:55},{n:'Rare',c:'#4dabf7',w:28},{n:'Épique',c:'#b197fc',w:11},{n:'Légendaire',c:'#ffd43b',w:4.5},{n:'Mythique',c:'#ff6b9a',w:1.3},{n:'Secret',c:'rainbow',w:.22}];
+const CAT=[
+ {n:'Tartinou Toc-Toc',e:'🍞',a:'🎩',r:0,p:15,i:1,eyes:1},
+ {n:'Bananito Saxophonino',e:'🍌',a:'🎷',r:0,p:25,i:2,eyes:1},
+ {n:'Chaussetta Spaghetta',e:'🧦',a:'🍝',r:0,p:35,i:3,eyes:1},
+ {n:'Cornichon Vroum-Vroum',e:'🥒',a:'🕶️',r:0,p:45,i:4,eyes:1},
+ {n:'Pingouino Frigorifico',e:'🐧',a:'🧊',r:1,p:120,i:9},
+ {n:'Croissanto Turbo',e:'🥐',a:'🚀',r:1,p:180,i:13,eyes:1},
+ {n:'Tomatina Trampolina',e:'🍅',a:'🎀',r:1,p:240,i:17,eyes:1},
+ {n:'Brocolino Disco',e:'🥦',a:'💿',r:1,p:320,i:22,eyes:1},
+ {n:'Flamanto Ventilatore',e:'🦩',a:'🌀',r:2,p:1100,i:55},
+ {n:'Requinou Pantoufle',e:'🦈',a:'🩴',r:2,p:1700,i:80},
+ {n:'Girafa Telefonino',e:'🦒',a:'📞',r:2,p:2500,i:115},
+ {n:'Pizza Astronauta',e:'🍕',a:'🪐',r:3,p:9000,i:330,eyes:1},
+ {n:'Chat-Cactus Royal',e:'🐱',a:'🌵',r:3,p:14000,i:480},
+ {n:'Dragon Chewing-gum',e:'🐉',a:'🫧',r:4,p:55000,i:1600},
+ {n:'Burgerino Fantomino',e:'🍔',a:'👻',r:4,p:80000,i:2300,eyes:1},
+ {n:'Licorne Lasagnetta',e:'🦄',a:'🍰',r:5,p:300000,i:8000},
+ {n:'Roi Zinzin Cosmique',e:'👾',a:'👑',r:5,p:600000,i:15000}];
+const fmt=n=>{n=Math.floor(n);if(n<1e4)return n.toLocaleString('fr-FR');if(n<1e6)return (n/1e3).toFixed(n<1e5?1:0).replace('.',',')+' k';return (n/1e6).toFixed(2).replace('.',',')+' M'};
+const rainbow=t=>`hsl(${(t/8)%360},90%,62%)`;
+/* sprites des Zinzins (dessinés une fois) */
+const SPR=CAT.map(z=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
+  g.font='72px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.fillText(z.e,64,70);
+  if(z.eyes){[[-14,0],[14,0]].forEach(([dx])=>{g.fillStyle='#fff';g.strokeStyle='#222';g.lineWidth=2.5;g.beginPath();g.arc(64+dx,62,10,0,7);g.fill();g.stroke();g.fillStyle='#111';g.beginPath();g.arc(64+dx+2,64,5,0,7);g.fill()});
+    g.strokeStyle='#222';g.lineWidth=3;g.beginPath();g.arc(64,78,9,.2,Math.PI-.2);g.stroke()}
+  g.font='40px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.fillText(z.a,96,32);return c});
+function pickZ(luck){let tot=0;const w=RAR.map((r,i)=>r.w*(luck&&i>1?3:1));w.forEach(v=>tot+=v);let x=Math.random()*tot,r=0;for(;r<w.length-1;r++){x-=w[r];if(x<0)break}
+  const opts=CAT.map((z,i)=>i).filter(i=>CAT[i].r===r);return opts[Math.floor(Math.random()*opts.length)]}
+/* ---------- La carte ---------- */
+const mkPat=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return cx.createPattern(c,'repeat')};
+const GRASS=mkPat(256,256,(g,w,h)=>{g.fillStyle='#5cb85c';g.fillRect(0,0,w,h);for(let i=0;i<5000;i++){const k=Math.random();g.fillStyle=k<.33?'#4fa84f':k<.66?'#6cc46c':'#7fd37a';g.fillRect(Math.random()*w,Math.random()*h,2,3+Math.random()*3)}
+  for(let i=0;i<14;i++){const x=Math.random()*w,y=Math.random()*h;g.fillStyle=['#fff','#ffe066','#ffa8d8'][i%3];g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}});
+const FLOOR=c1=>mkPat(64,64,(g,w,h)=>{g.fillStyle=c1;g.fillRect(0,0,w,h);for(let i=0;i<300;i++){g.fillStyle=Math.random()<.5?'rgba(0,0,0,.06)':'rgba(255,255,255,.08)';g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+  g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=2;g.strokeRect(1,1,62,62);g.strokeStyle='rgba(255,255,255,.18)';g.beginPath();g.moveTo(3,3);g.lineTo(61,3);g.stroke()});
+const BELT_Y=575,BELT_H=90;
+function mkBase(o){const b=Object.assign({slots:[],z:[],lock:0},o);b.floor=FLOOR(o.fl);
+  const cols=4,rows=3;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){b.slots.push({x:b.x+70+c*(b.w-140)/(cols-1),y:(b.door==='top'?b.y+90+r*80:b.y+b.h-90-r*80),z:-1,cash:0})}
+  b.dx=b.x+b.w/2;b.dy=b.door==='top'?b.y:b.y+b.h;return b}
+const ME=mkBase({x:560,y:820,w:480,h:340,door:'top',fl:'#e9e3ff',col:'#7048e8',name:'Ta base'});
+const RIV=[mkBase({x:60,y:90,w:400,h:330,door:'bottom',fl:'#d0ebff',col:'#1c7ed6',name:'Robo-Nuage',who:'🤖'}),
+  mkBase({x:600,y:70,w:400,h:330,door:'bottom',fl:'#fff3bf',col:'#e67700',name:'Patatou',who:'🥔'}),
+  mkBase({x:1140,y:90,w:400,h:330,door:'bottom',fl:'#ffe3e3',col:'#c92a2a',name:'Chaussette Pirate',who:'🧦'})];
+RIV.forEach(b=>b.slots.length=8);
+const BASES=[ME,...RIV];
+let unlocked=6;const UPC=[0,0,0,0,0,0,400,0,4000,0,40000,0];
+/* murs : chaque base a une barrière avec une ouverture (la porte) */
+function walls(b){const t=18,gap=90,L=[];const top=b.y,bot=b.y+b.h;
+  L.push({x:b.x-t/2,y:top-t/2,w:t,h:b.h+t},{x:b.x+b.w-t/2,y:top-t/2,w:t,h:b.h+t});
+  const dy=b.door==='top'?top:bot,oy=b.door==='top'?bot:top;
+  L.push({x:b.x,y:oy-t/2,w:b.w,h:t});
+  L.push({x:b.x,y:dy-t/2,w:b.w/2-gap/2,h:t},{x:b.dx+gap/2,y:dy-t/2,w:b.w/2-gap/2,h:t});
+  b.gate={x:b.dx-gap/2,y:dy-t/2,w:gap,h:t};return L}
+BASES.forEach(b=>b.walls=walls(b));
+/* ---------- état ---------- */
+let money=40,earned=0,P={x:800,y:760,vx:0,vy:0,f:1,walk:0,carry:null},belt=[],bots=[],floats=[],parts=[],state='menu',luck=0,luckT=150,lockCd=0,beltT=0,saveT=0,subT=8,subPend=0,bestInc=0;
+const keys={};let joy=null;
+const income=()=>ME.slots.reduce((s,sl)=>s+(sl.z>=0?CAT[sl.z].i:0),0);
+function seedRivals(){RIV.forEach((b,k)=>{b.slots.forEach((s,i)=>{s.z=i<5+k?pickZ(i===0):-1})});
+  RIV[2].slots[0].z=11;RIV[1].slots[1].z=8;}
+const SAVE=NWP('basezinzins');
+function load(){try{const d=JSON.parse(localStorage.getItem('nahil-base-zinzins')||'null');if(!d)return false;
+  money=d.m;earned=d.e||0;unlocked=d.u||6;d.me.forEach((z,i)=>{ME.slots[i].z=z});d.riv.forEach((a,k)=>a.forEach((z,i)=>{RIV[k].slots[i].z=z}));bestInc=d.b||0;
+  const away=Math.min(7200,(Date.now()-d.t)/1000);if(away>30){const g=Math.floor(income()*away*.5);if(g>0){money+=g;earned+=g;setTimeout(()=>toast('Pendant ton absence, tes Zinzins ont gagné 💰 '+fmt(g)+' !'),600)}}return true}catch(e){return false}}
+function save(){const d={m:money,e:earned,u:unlocked,b:bestInc,t:Date.now(),me:ME.slots.map(s=>s.z),riv:RIV.map(b=>b.slots.map(s=>s.z))};try{localStorage.setItem('nahil-base-zinzins',JSON.stringify(d))}catch(e){}
+  const k=JSON.stringify([d.m,d.u,d.me]);if(k!==save.k){save.k=k;SAVE.set(d)}}
+SAVE.onFound(d=>{if(!d||!d.me)return;try{localStorage.setItem('nahil-base-zinzins',JSON.stringify(d))}catch(e){}if(load()){try{hud()}catch(e){}toast('💾 Ta base est retrouvée !')}});
+if(!load())seedRivals();
+/* gardiens des bases voisines */
+RIV.forEach((b,k)=>bots.push({b,x:b.dx,y:b.y+b.h/2,home:{x:b.dx,y:b.y+b.h/2},st:'home',t:6+k*9,carry:null,stun:0,walk:0,sp:175}));
+/* ---------- sons ---------- */
+let ac=null;function beep(f,d,ty='square',v=.06){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.5,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+let toastT;function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600)}
+/* ---------- logique ---------- */
+const inBase=(b,x,y)=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h;
+function solidFor(who){const L=[];BASES.forEach(b=>{L.push(...b.walls);if(b.lock>0&&(who==='me'?b!==ME:b===ME))L.push(b.gate)});return L}
+function move(o,dx,dy,r,who){const L=solidFor(who);
+  o.x+=dx;for(const w of L)if(o.x+r>w.x&&o.x-r<w.x+w.w&&o.y+r>w.y&&o.y-r<w.y+w.h){o.x=dx>0?w.x-r:w.x+w.w+r}
+  o.y+=dy;for(const w of L)if(o.x+r>w.x&&o.x-r<w.x+w.w&&o.y+r>w.y&&o.y-r<w.y+w.h){o.y=dy>0?w.y-r:w.y+w.h+r}
+  o.x=Math.max(r,Math.min(WW-r,o.x));o.y=Math.max(r,Math.min(WH-r,o.y))}
+function freeSlot(){for(let i=0;i<unlocked;i++)if(ME.slots[i].z<0)return i;return -1}
+function spawnBelt(){belt.push({z:pickZ(luck>0),x:-60,y:BELT_Y+BELT_H/2+ (Math.random()-.5)*16,walk:Math.random()*6,buying:false})}
+for(let x=100;x<WW;x+=260){spawnBelt();belt[belt.length-1].x=x}
+let action=null;
+function findAction(){
+  if(P.carry)return null;
+  let best=null,bd=80;
+  for(const z of belt){if(z.buying)continue;const d=Math.hypot(z.x-P.x,z.y-P.y);if(d<bd){bd=d;const c=CAT[z.z];best={k:'buy',z,label:`Acheter ${c.n} · 💰 ${fmt(c.p)}`,ok:money>=c.p}}}
+  if(best)return best;
+  for(const b of RIV){if(!inBase(b,P.x,P.y))continue;for(const s of b.slots){if(s.z<0)continue;const d=Math.hypot(s.x-P.x,s.y-P.y);if(d<bd){bd=d;best={k:'steal',b,s,label:`Chiper ${CAT[s.z].n} !`,ok:true}}}}
+  if(best)return best;
+  if(inBase(ME,P.x,P.y))for(let i=0;i<unlocked;i++){const s=ME.slots[i];if(s.z<0)continue;const d=Math.hypot(s.x-P.x,s.y-P.y);if(d<50&&d<bd){bd=d;best={k:'sell',s,label:`Vendre ${CAT[s.z].n} · 💰 ${fmt(CAT[s.z].p/2)}`,ok:true}}}
+  return best}
+function doAction(){const a=action;if(!a||state!=='play')return;
+  if(a.k==='buy'){const c=CAT[a.z.z];if(money<c.p){toast('Pas assez de pièces ! Il faut 💰 '+fmt(c.p));beep(160,.2,'sawtooth');return}
+    const i=freeSlot();if(i<0){toast('Ta base est pleine ! Agrandis-la ou vends un Zinzin.');return}
+    money-=c.p;a.z.buying=true;a.z.slot=i;ME.slots[i].z=-2;beep(660,.15);beep(990,.2,'triangle');burst(a.z.x,a.z.y,RAR[c.r].c==='rainbow'?'#ff6b9a':RAR[c.r].c,14);toast('Tu as acheté '+c.n+' ! 🎉')}
+  else if(a.k==='steal'){P.carry={z:a.s.z,from:a.b,slot:a.b.slots.indexOf(a.s)};a.s.z=-1;beep(520,.12);const g=bots.find(o=>o.b===a.b);if(g&&g.st!=='steal'&&g.st!=='back'){g.st='chase';g.stun=0}toast('Cours jusqu\'à ta base ! 🏃')}
+  else if(a.k==='sell'){const c=CAT[a.s.z];money+=c.p/2;earned+=c.p/2;a.s.z=-1;a.s.cash=0;beep(500,.15,'triangle');toast('Vendu ! +💰 '+fmt(c.p/2))}
+  hud();save()}
+function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*260,vy:(Math.random()-.5)*260-80,t:0,c})}
+function botStep(o,dt){
+  if(o.stun>0){o.stun-=dt;return}
+  const goTo=(tx,ty,sp)=>{const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy);if(d<6)return true;const s=Math.min(d,sp*dt);o.x+=dx/d*s;o.y+=dy/d*s;o.walk+=dt*10;o.f=dx>0?1:-1;return false};
+  const outside=b=>({x:b.dx,y:b.door==='top'?b.y-50:b.y+b.h+50}),inside=b=>({x:b.dx,y:b.door==='top'?b.y+50:b.y+b.h-50});
+  if(!o.path)o.path=[];
+  const follow=sp=>{if(!o.path.length)return true;const w=o.path[0];if(goTo(w.x,w.y,sp))o.path.shift();return !o.path.length};
+  if(o.st==='home'){o.t-=dt;if(!o.wt||goTo(o.wt.x,o.wt.y,60)){o.wt={x:o.b.x+60+Math.random()*(o.b.w-120),y:o.b.y+60+Math.random()*(o.b.h-120)}}
+    if(false&&o.t<=0&&state==='play'){/* choix du jeu : personne ne peut voler tes Zinzins */o.t=25+Math.random()*25;const mine=ME.slots.map((s,i)=>i).filter(i=>i<unlocked&&ME.slots[i].z>=0);
+      if(mine.length&&ME.lock<=0){o.target=mine[Math.floor(Math.random()*mine.length)];o.st='steal';o.path=[inside(o.b),outside(o.b),outside(ME),inside(ME),{x:ME.slots[o.target].x,y:ME.slots[o.target].y}];toast(o.b.name+' arrive pour chiper un de tes Zinzins ! 😱')}}}
+  else if(o.st==='steal'){if(ME.lock>0&&!inBase(ME,o.x,o.y)&&o.path.length<=2){o.st='return';o.path=[outside(o.b),inside(o.b),o.home];toast('La porte laser a bloqué '+o.b.name+' ! 🔒');return}
+    if(follow(o.sp)){const s=ME.slots[o.target];if(s.z>=0){o.carry=s.z;s.z=-1;s.cash=0;o.st='back';o.path=[inside(ME),outside(ME),outside(o.b),inside(o.b),o.home];beep(200,.3,'sawtooth')}else{o.st='return';o.path=[inside(ME),outside(ME),outside(o.b),inside(o.b),o.home]}}}
+  else if(o.st==='back'){if(follow(o.sp*.85)){const i=o.b.slots.findIndex(s=>s.z<0);if(i>=0)o.b.slots[i].z=o.carry;o.carry=null;o.st='home';toast(o.b.name+' a chipé ton Zinzin… Va le reprendre ! 💪')}}
+  else if(o.st==='return'){if(follow(o.sp))o.st='home'}
+  else if(o.st==='chase'){if(!P.carry||P.carry.from!==o.b){o.st='return';o.path=[outside(o.b),inside(o.b),o.home];return}
+    goTo(P.x,P.y,o.sp+20);if(Math.hypot(P.x-o.x,P.y-o.y)<34){const c=P.carry;c.from.slots[c.slot].z=c.z;P.carry=null;o.st='return';o.path=[outside(o.b),inside(o.b),o.home];toast(o.b.name+' t\'a rattrapé ! Le Zinzin rentre chez lui.');beep(150,.4,'sawtooth')}}
+  // toucher un voleur = il lâche ton Zinzin
+  if(o.carry!==null&&o.carry!==undefined&&o.st==='back'&&Math.hypot(P.x-o.x,P.y-o.y)<38){const i=freeSlot();if(i>=0){ME.slots[i].z=o.carry;toast('Tu as récupéré ton Zinzin ! 🎉');beep(880,.2,'triangle')}o.carry=null;o.stun=1.5;o.st='return';o.path=[outside(ME),outside(o.b),inside(o.b),o.home];burst(o.x,o.y,'#ffd43b',12)}}
+function hud(){$('mo').textContent=fmt(money);$('inc').textContent=fmt(income());
+  const nx=UPC[unlocked];$('up').textContent=unlocked>=12?'⭐ Base au max':`⬆️ Agrandir · 💰 ${fmt(nx)}`;$('up').disabled=unlocked>=12;
+  $('lock').textContent=ME.lock>0?`🔒 Fermée ${Math.ceil(ME.lock)} s`:lockCd>0?`⏳ Porte ${Math.ceil(lockCd)} s`:'🔒 Fermer la porte';$('lock').classList.toggle('on',ME.lock>0);$('lock').disabled=ME.lock>0||lockCd>0;
+  const a=$('act');if(action){a.style.display='block';a.textContent=(action.ok?'':'🔸 ')+action.label}else a.style.display='none'}
+function update(dt){
+  // héros
+  let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.q||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.z||keys.w?1:0);
+  if(joy&&joy.on){const l=Math.hypot(joy.dx,joy.dy);if(l>8){dx=joy.dx/Math.max(l,50);dy=joy.dy/Math.max(l,50)}}
+  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+  const sp=P.carry?205:265;P.vx+=(dx*sp-P.vx)*Math.min(1,dt*12);P.vy+=(dy*sp-P.vy)*Math.min(1,dt*12);
+  move(P,P.vx*dt,P.vy*dt,16,'me');if(Math.hypot(P.vx,P.vy)>20){P.walk+=dt*12;if(Math.abs(P.vx)>10)P.f=P.vx>0?1:-1}
+  // déposer un Zinzin chipé dans sa base
+  if(P.carry&&inBase(ME,P.x,P.y)){const i=freeSlot(),c=CAT[P.carry.z];if(i>=0){ME.slots[i].z=P.carry.z;toast(c.n+' est à toi maintenant ! 😎');burst(P.x,P.y,'#ffd43b',20);beep(880,.25,'triangle')}else{money+=c.p/2;earned+=c.p/2;toast('Base pleine : Zinzin vendu 💰 '+fmt(c.p/2))}P.carry=null;save()}
+  // tapis
+  beltT-=dt;if(beltT<=0){spawnBelt();beltT=2.6+Math.random()*1.4}
+  belt=belt.filter(z=>{z.walk+=dt*8;if(z.buying){const s=ME.slots[z.slot],tx=s.x,ty=s.y,path=z.y<ME.y-40?{x:ME.dx,y:ME.y-30}:{x:tx,y:ty};const ddx=path.x-z.x,ddy=path.y-z.y,d=Math.hypot(ddx,ddy);
+      if(d<8&&path.x===tx&&path.y===ty){s.z=z.z;s.cash=0;hud();save();return false}const st=Math.min(d,300*dt);z.x+=ddx/d*st;z.y+=ddy/d*st;return true}
+    z.x+=70*dt;return z.x<WW+60});
+  // argent
+  for(let i=0;i<unlocked;i++){const s=ME.slots[i];if(s.z<0)continue;s.cash+=CAT[s.z].i*dt;
+    if(s.cash>=1&&Math.hypot(s.x-P.x,s.y-P.y)<44){const g=Math.floor(s.cash);money+=g;earned+=g;s.cash-=g;floats.push({x:s.x,y:s.y-50,t:0,s:'+'+fmt(g)});if(g>=1)beep(1100+Math.random()*200,.06,'triangle',.03)}}
+  bots.forEach(o=>botStep(o,dt));
+  BASES.forEach(b=>{if(b.lock>0)b.lock-=dt});lockCd=Math.max(0,lockCd-dt);
+  RIV.forEach(b=>{if(b.lock<=0&&Math.random()<dt/70&&!inBase(b,P.x,P.y))b.lock=12});
+  luckT-=dt;if(luckT<=0){if(luck>0){luck=0;luckT=160}else{luck=30;luckT=30;toast('🌈 Pluie de chance ! Des Zinzins rares arrivent !')}}else if(luck>0)luck-=dt;
+  floats=floats.filter(f=>(f.t+=dt)<1);parts=parts.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;return p.t<.9});
+  action=findAction();
+  saveT-=dt;if(saveT<=0){saveT=5;save()}
+  const inc=income();if(inc>bestInc){bestInc=inc;subPend=1}subT-=dt;if(subPend&&subT<=0&&window.NWF&&NWF.player){try{NWF.submit(bestInc)}catch(e){}subPend=0;subT=60}
+}
+/* ---------- dessin ---------- */
+function shadow(x,y,rx,ry,a=.28){cx.fillStyle=`rgba(20,30,10,${a})`;cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,7);cx.fill()}
+function drawZ(zi,x,y,s,walk,t,lab){const c=CAT[zi],r=RAR[c.r];shadow(x,y+2,22*s,8*s);
+  const b=Math.abs(Math.sin(walk))*5*s;
+  cx.strokeStyle='#333';cx.lineWidth=4*s;cx.lineCap='round';cx.beginPath();cx.moveTo(x-8*s,y-14*s);cx.lineTo(x-8*s+Math.sin(walk)*6*s,y);cx.moveTo(x+8*s,y-14*s);cx.lineTo(x+8*s-Math.sin(walk)*6*s,y);cx.stroke();
+  if(c.r>=2){cx.save();cx.shadowColor=r.c==='rainbow'?rainbow(t):r.c;cx.shadowBlur=18+Math.sin(t/200)*6}
+  cx.drawImage(SPR[zi],x-32*s,y-62*s-b,64*s,64*s);if(c.r>=2)cx.restore();
+  if(lab){cx.textAlign='center';cx.font='800 12px "Baloo 2",sans-serif';const ty=y-66*s-b;cx.lineWidth=3;cx.strokeStyle='rgba(20,16,60,.85)';
+    if(s>=1||Math.hypot(P.x-x,P.y-y)<130){cx.strokeText(c.n,x,ty-14);cx.fillStyle='#fff';cx.fillText(c.n,x,ty-14)}
+    cx.strokeText(lab,x,ty);cx.fillStyle=r.c==='rainbow'?rainbow(t):r.c;cx.fillText(lab,x,ty)}}
+/* Personnage humain réaliste (pieds en 0,0 ; ~100 px de haut) */
+function HUMAN(c,o){const w=o.walk||0,sw=Math.sin(w)*(o.moving===false?0:1),sk=o.skin||'#f1c27d',skD=o.skinD||'#c98e5a';
+ const grad=(x0,y0,x1,y1,a,b)=>{const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+ const dk=(hex,k)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return`rgb(${f(r)},${f(g)},${f(b)})`};
+ const pants=o.pants||'#2f3e6e',shirt=o.shirt||'#e03131',shoe=o.shoes||'#222';
+ // cheveux longs derrière
+ if(o.hair==='long'){c.fillStyle=dk(o.hc,-.15);c.beginPath();c.ellipse(0,-84,12,20,0,0,7);c.fill()}
+ // jambes
+ [[-1,sw],[1,-sw]].forEach(([s,p])=>{const hx=s*5,ax=s*5.5+p*5,ay=-4-Math.max(0,p)*3;
+  c.strokeStyle=grad(-8,-40,8,-4,dk(pants,.15),dk(pants,-.25));c.lineCap='round';c.lineWidth=7.5;c.beginPath();c.moveTo(hx,-40);c.quadraticCurveTo(hx+p*2,-22,ax,ay);c.stroke();
+  c.fillStyle=shoe;c.beginPath();c.ellipse(ax+1,ay+1,6,3.6,0,0,7);c.fill();c.fillStyle='rgba(255,255,255,.35)';c.fillRect(ax-4,ay-1,8,1.4)});
+ // bras arrière
+ const arm=(s,p,front)=>{const sx=s*11,sy=-68,ex=s*13+p*3,ey=-52,hx2=s*12+p*7,hy=-37;c.lineCap='round';
+  c.strokeStyle=front?shirt:dk(shirt,-.25);c.lineWidth=6.5;c.beginPath();c.moveTo(sx,sy);c.lineTo(ex,ey);c.stroke();
+  c.strokeStyle=front?sk:skD;c.lineWidth=5;c.beginPath();c.moveTo(ex,ey);c.lineTo(hx2,hy);c.stroke();
+  c.fillStyle=front?sk:skD;c.beginPath();c.arc(hx2,hy+1,3.2,0,7);c.fill();return[hx2,hy]};
+ arm(-1,-sw,false);
+ // corps
+ c.fillStyle=grad(-12,-72,12,-38,dk(shirt,.25),dk(shirt,-.3));c.beginPath();c.moveTo(-11,-71);c.quadraticCurveTo(0,-74,11,-71);c.quadraticCurveTo(14,-70,13,-62);c.lineTo(10,-38);c.quadraticCurveTo(0,-36,-10,-38);c.lineTo(-13,-62);c.quadraticCurveTo(-14,-70,-11,-71);c.fill();
+ c.fillStyle=grad(0,-40,0,-36,dk(pants,.1),pants);c.fillRect(-10,-41,20,5);c.fillStyle='#3b2a1a';c.fillRect(-10,-42,20,2);
+ c.strokeStyle='rgba(0,0,0,.15)';c.lineWidth=1;c.beginPath();c.moveTo(-4,-60);c.quadraticCurveTo(-2,-50,-5,-42);c.moveTo(5,-58);c.quadraticCurveTo(6,-50,4,-43);c.stroke();
+ if(o.apron){c.fillStyle='#f8f9fa';c.beginPath();c.moveTo(-7,-62);c.lineTo(7,-62);c.lineTo(9,-34);c.lineTo(-9,-34);c.closePath();c.fill();c.strokeStyle='#dee2e6';c.stroke()}
+ if(o.logo){c.fillStyle=o.logo;c.beginPath();c.arc(0,-56,3.2,0,7);c.fill()}
+ // cou + col
+ c.fillStyle=skD;c.fillRect(-3.5,-78,7,8);c.fillStyle=dk(shirt,-.35);c.beginPath();c.moveTo(-5,-72);c.lineTo(0,-66);c.lineTo(5,-72);c.closePath();c.fill();
+ const hand=arm(1,sw,true);
+ // tête
+ const hy=-89;c.fillStyle=sk;c.beginPath();c.ellipse(-9.3,hy+1,2.2,3.2,0,0,7);c.ellipse(9.3,hy+1,2.2,3.2,0,0,7);c.fill();
+ const fg=c.createRadialGradient(-3,hy-4,2,0,hy,13);fg.addColorStop(0,dk(sk,.18));fg.addColorStop(.75,sk);fg.addColorStop(1,skD);c.fillStyle=fg;
+ c.beginPath();c.moveTo(-9,hy-4);c.quadraticCurveTo(-9.5,hy+7,-4,hy+10.5);c.quadraticCurveTo(0,hy+12.5,4,hy+10.5);c.quadraticCurveTo(9.5,hy+7,9,hy-4);c.quadraticCurveTo(8,hy-13,0,hy-13);c.quadraticCurveTo(-8,hy-13,-9,hy-4);c.fill();
+ // yeux
+ [-3.8,3.8].forEach(ex=>{c.fillStyle='#fff';c.beginPath();c.ellipse(ex,hy-.5,2.4,1.5,0,0,7);c.fill();c.fillStyle=o.eye||'#5b3a1e';c.beginPath();c.arc(ex+.3,hy-.4,1.25,0,7);c.fill();c.fillStyle='#111';c.beginPath();c.arc(ex+.3,hy-.4,.6,0,7);c.fill();c.fillStyle='#fff';c.fillRect(ex+.6,hy-1.2,.6,.6);
+  c.strokeStyle=dk(o.hc||'#3b2a1a',-.2);c.lineWidth=1.1;c.beginPath();c.moveTo(ex-2.4,hy-3.4);c.quadraticCurveTo(ex,hy-4.4,ex+2.4,hy-3.6);c.stroke()});
+ c.strokeStyle=dk(skD,-.1);c.lineWidth=1;c.beginPath();c.moveTo(.3,hy+.5);c.quadraticCurveTo(1.4,hy+3.6,-.6,hy+4);c.stroke();
+ c.fillStyle='rgba(255,120,120,.25)';c.beginPath();c.arc(-5.5,hy+3.5,2,0,7);c.arc(5.5,hy+3.5,2,0,7);c.fill();
+ c.strokeStyle='#a3473f';c.lineWidth=1.3;c.beginPath();c.moveTo(-2.6,hy+6.4);c.quadraticCurveTo(0,hy+8.2,2.6,hy+6.4);c.stroke();
+ // cheveux
+ const hc=o.hc||'#3b2a1a',hg=grad(0,hy-16,0,hy,dk(hc,.25),dk(hc,-.15));c.fillStyle=hg;
+ if(o.hair==='spiky'){c.beginPath();c.moveTo(-10,hy-1);[[-12,hy-10],[-9,hy-9],[-10,hy-17],[-5,hy-12],[-3,hy-21],[1,hy-13],[5,hy-20],[6,hy-12],[11,hy-15],[9,hy-7],[11,hy-1],[8,hy-5],[3,hy-8],[-3,hy-7],[-8,hy-5]].forEach(([a,b])=>c.lineTo(a,b));c.closePath();c.fill()}
+ else if(o.hair==='long'){c.beginPath();c.moveTo(-10,hy+8);c.quadraticCurveTo(-11,hy-14,0,hy-14);c.quadraticCurveTo(11,hy-14,10,hy+8);c.lineTo(8,hy-3);c.quadraticCurveTo(2,hy-9,-4,hy-6);c.lineTo(-8,hy-2);c.closePath();c.fill()}
+ else if(o.hair==='curly'){for(let i=0;i<9;i++){const a=Math.PI+i/8*Math.PI;c.beginPath();c.arc(Math.cos(a)*8.5,hy-3+Math.sin(a)*9,3.6,0,7);c.fill()}}
+ else if(o.hair!=='cap'){c.beginPath();c.moveTo(-9.5,hy-1);c.quadraticCurveTo(-11,hy-14,0,hy-14);c.quadraticCurveTo(11,hy-14,9.5,hy-1);c.quadraticCurveTo(7,hy-8,1,hy-8);c.quadraticCurveTo(-5,hy-9,-9.5,hy-1);c.fill()}
+ if(o.band){c.fillStyle=o.band;c.beginPath();c.moveTo(-9.6,hy-5);c.quadraticCurveTo(0,hy-9,9.6,hy-5);c.lineTo(9.4,hy-2.4);c.quadraticCurveTo(0,hy-6.4,-9.4,hy-2.4);c.closePath();c.fill()}
+ if(o.hair==='cap'||o.chef){c.fillStyle='#fff';c.beginPath();c.arc(0,hy-19,7,0,7);c.arc(-6,hy-16,5.5,0,7);c.arc(6,hy-16,5.5,0,7);c.fill();c.fillStyle='#f1f3f5';c.fillRect(-9,hy-14,18,6);c.strokeStyle='#dee2e6';c.strokeRect(-9,hy-14,18,6)}
+ if(o.glasses){c.fillStyle='#111';c.fillRect(-7,hy-2.2,6,3);c.fillRect(1,hy-2.2,6,3);c.fillRect(-1,hy-1.6,2,1)}
+ return hand}
+function person(x,y,f,walk,kind,t){shadow(x,y+2,16,6);const b=Math.abs(Math.sin(walk))*3;
+  cx.save();cx.translate(x,y-b);cx.scale(f,1);
+  if(kind!=='me'){cx.fillStyle='#2b2b5e';cx.fillRect(-9,-16,7,16+Math.sin(walk)*2);cx.fillRect(2,-16,7,16-Math.sin(walk)*2)}
+  if(kind==='me'){cx.translate(0,b*.5);HUMAN(cx,Object.assign({walk},{hair:'spiky',hc:'#1c5fb0',band:'#e03131',shirt:'#e03131',logo:'#ffd43b',skin:'#f1c27d',skinD:'#c98e5a'}))}
+  else{cx.font='44px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(kind,0,-34)}
+  cx.restore()}
+function pedestal(s,b,i,t){const lockd=b===ME&&i>=unlocked;
+  shadow(s.x+4,s.y+6,34,12,.25);
+  const g=cx.createLinearGradient(s.x-30,0,s.x+30,0);g.addColorStop(0,lockd?'#868e96':'#adb5bd');g.addColorStop(.5,lockd?'#ced4da':'#f8f9fa');g.addColorStop(1,lockd?'#6c757d':'#9aa1a8');
+  cx.fillStyle=g;cx.beginPath();cx.ellipse(s.x,s.y+4,30,11,0,0,Math.PI);cx.lineTo(s.x-30,s.y-6);cx.ellipse(s.x,s.y-6,30,11,0,Math.PI,0,true);cx.closePath();cx.fill();
+  cx.fillStyle=lockd?'#adb5bd':b===ME?'#d0bfff':'#e9ecef';cx.beginPath();cx.ellipse(s.x,s.y-6,30,11,0,0,7);cx.fill();cx.strokeStyle='rgba(0,0,0,.15)';cx.lineWidth=1.5;cx.stroke();
+  if(lockd){cx.fillStyle='#495057';cx.font='18px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('🔒',s.x,s.y-6)}
+  if(b===ME&&s.z>=0&&s.cash>=1){cx.fillStyle='#ffd43b';cx.strokeStyle='#b8860b';for(let k=0;k<Math.min(4,1+Math.log10(s.cash)|0);k++){cx.beginPath();cx.ellipse(s.x+20,s.y+2-k*4,9,4,0,0,7);cx.fill();cx.stroke()}}}
+function baseDraw(b,t){
+  cx.save();cx.shadowColor='rgba(20,30,10,.35)';cx.shadowBlur=16;cx.shadowOffsetY=8;cx.fillStyle=b.floor;cx.fillRect(b.x,b.y,b.w,b.h);cx.restore();
+  cx.fillStyle=b.col+'22';cx.fillRect(b.x,b.y,b.w,b.h);
+  b.slots.forEach((s,i)=>pedestal(s,b,i,t));
+  // nom
+  cx.textAlign='center';cx.font='800 22px "Baloo 2",sans-serif';const ny=b.door==='top'?b.y+b.h-18:b.y+28;cx.lineWidth=5;cx.strokeStyle='rgba(20,16,60,.6)';cx.strokeText((b.who||'🛡️')+' '+b.name,b.dx,ny);cx.fillStyle='#fff';cx.fillText((b.who||'🛡️')+' '+b.name,b.dx,ny)}
+function wallDraw(w){const h=26;const g=cx.createLinearGradient(0,w.y-h,0,w.y+w.h);g.addColorStop(0,'#c08552');g.addColorStop(1,'#7f4f24');
+  cx.fillStyle='rgba(20,30,10,.25)';cx.fillRect(w.x+4,w.y+6,w.w,w.h);cx.fillStyle='#e0a96d';cx.fillRect(w.x,w.y-h,w.w,w.h);cx.fillStyle=g;cx.fillRect(w.x,w.y-h+w.h,w.w,h);
+  cx.strokeStyle='rgba(60,30,10,.35)';cx.lineWidth=1;if(w.w>w.h)for(let x=w.x+20;x<w.x+w.w;x+=24){cx.beginPath();cx.moveTo(x,w.y-h+w.h);cx.lineTo(x,w.y+w.h);cx.stroke()}}
+function gateDraw(b,t){if(b.lock<=0)return;const g=b.gate;for(let k=0;k<4;k++){const y=g.y-24+k*8+g.h/2;cx.strokeStyle=`rgba(255,${40+k*20},120,${.6+Math.sin(t/60+k)*.3})`;cx.lineWidth=4;cx.shadowColor='#ff2d95';cx.shadowBlur=14;cx.beginPath();cx.moveTo(g.x,y);cx.lineTo(g.x+g.w,y);cx.stroke()}cx.shadowBlur=0;
+  cx.fillStyle='#fff';cx.font='800 14px "Baloo 2",sans-serif';cx.textAlign='center';cx.fillText(Math.ceil(b.lock)+' s',b.dx,g.y-30)}
+function beltDraw(t){const y=BELT_Y;cx.fillStyle='rgba(20,30,10,.3)';cx.fillRect(0,y+8,WW,BELT_H+6);
+  const g=cx.createLinearGradient(0,y,0,y+BELT_H);g.addColorStop(0,'#c92a2a');g.addColorStop(.5,'#e03131');g.addColorStop(1,'#a51111');cx.fillStyle=g;cx.fillRect(0,y,WW,BELT_H);
+  cx.fillStyle='rgba(255,255,255,.14)';const o=(t*.07)%60;for(let x=-60+o;x<WW;x+=60){cx.beginPath();cx.moveTo(x,y+18);cx.lineTo(x+22,y+BELT_H/2);cx.lineTo(x,y+BELT_H-18);cx.lineTo(x+10,y+BELT_H/2);cx.fill()}
+  const rg=cx.createLinearGradient(0,0,0,12);[y-6,y+BELT_H-6].forEach(yy=>{const m=cx.createLinearGradient(0,yy,0,yy+12);m.addColorStop(0,'#f1f3f5');m.addColorStop(.5,'#adb5bd');m.addColorStop(1,'#495057');cx.fillStyle=m;cx.fillRect(0,yy,WW,12)});
+  cx.fillStyle='#ffd43b';cx.font='800 18px "Baloo 2",sans-serif';cx.textAlign='left';cx.fillText('➜ Le tapis des Zinzins',20,y-14)}
+let camX=800,camY=760;
+function render(t){const w=innerWidth,h=innerHeight,dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  cx.setTransform(dpr,0,0,dpr,0,0);const s=Math.max(.55,Math.min(1.25,Math.min(w,h)/620));
+  camX+=(P.x-camX)*.12;camY+=(P.y-camY)*.12;
+  const vx=Math.max(w/2/s,Math.min(WW-w/2/s,camX)),vy=Math.max(h/2/s,Math.min(WH-h/2/s,camY));
+  cx.save();cx.translate(w/2,h/2);cx.scale(s,s);cx.translate(-vx,-vy);
+  cx.fillStyle=GRASS;cx.fillRect(-200,-200,WW+400,WH+400);
+  // chemins
+  cx.fillStyle='#e9d8a6';cx.globalAlpha=.85;[[ME.dx-45,BELT_Y+BELT_H,90,ME.y-BELT_Y-BELT_H],...RIV.map(b=>[b.dx-45,b.y+b.h,90,BELT_Y-b.y-b.h])].forEach(([x,y,ww,hh])=>{cx.beginPath();cx.roundRect(x,y,ww,hh,20);cx.fill()});cx.globalAlpha=1;
+  BASES.forEach(b=>baseDraw(b,t));
+  beltDraw(t);
+  // objets triés par profondeur
+  const L=[];BASES.forEach(b=>b.walls.forEach(wl=>L.push({y:wl.y+wl.h,d:()=>wallDraw(wl)})));
+  BASES.forEach(b=>{L.push({y:b.gate.y+b.gate.h+1,d:()=>gateDraw(b,t)});b.slots.forEach((sl,i)=>{if(sl.z>=0&&(b!==ME||i<unlocked))L.push({y:sl.y,d:()=>drawZ(sl.z,sl.x,sl.y-12,.9,0,t,b===ME?`+${fmt(CAT[sl.z].i)}/s`:RAR[CAT[sl.z].r].n)})})});
+  belt.forEach(z=>L.push({y:z.y,d:()=>drawZ(z.z,z.x,z.y,1,z.walk,t,z.buying?'':'💰 '+fmt(CAT[z.z].p))}));
+  bots.forEach(o=>L.push({y:o.y,d:()=>{person(o.x,o.y,o.f||1,o.walk,o.b.who,t);if(o.carry!==null&&o.carry!==undefined)drawZ(o.carry,o.x,o.y-50,.7,0,t,'');if(o.stun>0){cx.font='20px sans-serif';cx.fillText('💫',o.x,o.y-80)}if(o.st==='chase'){cx.font='800 16px "Baloo 2",sans-serif';cx.fillStyle='#ff6b6b';cx.fillText('Reviens !',o.x,o.y-84)}}}));
+  L.push({y:P.y,d:()=>{person(P.x,P.y,P.f,P.walk,'me',t);if(P.carry)drawZ(P.carry.z,P.x,P.y-100,.75,0,t,'')}});
+  L.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
+  parts.forEach(p=>{cx.globalAlpha=Math.max(0,1-p.t/.9);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,5,0,7);cx.fill()});cx.globalAlpha=1;
+  floats.forEach(f=>{cx.globalAlpha=1-f.t;cx.font='800 18px "Baloo 2",sans-serif';cx.textAlign='center';cx.lineWidth=4;cx.strokeStyle='#5a3b00';cx.strokeText('💰'+f.s,f.x,f.y-f.t*40);cx.fillStyle='#ffd43b';cx.fillText('💰'+f.s,f.x,f.y-f.t*40)});cx.globalAlpha=1;
+  // flèche vers la base si on porte un Zinzin
+  if(P.carry){const a=Math.atan2(ME.y+40-P.y,ME.dx-P.x);cx.save();cx.translate(P.x+Math.cos(a)*60,P.y-30+Math.sin(a)*60);cx.rotate(a);cx.fillStyle='#ffd43b';cx.beginPath();cx.moveTo(18,0);cx.lineTo(-10,-12);cx.lineTo(-4,0);cx.lineTo(-10,12);cx.fill();cx.restore()}
+  cx.restore();
+  // lumière du soir + vignette
+  const vg=cx.createRadialGradient(w/2,h/2,Math.min(w,h)*.4,w/2,h/2,Math.max(w,h)*.8);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(30,10,60,.35)');cx.fillStyle=vg;cx.fillRect(0,0,w,h);
+  if(luck>0){cx.fillStyle=`hsla(${t/10%360},90%,70%,.12)`;cx.fillRect(0,0,w,h)}
+  // plan (mini-carte)
+  const mw=Math.min(170,w*.32),k=mw/WW,mh=WH*k,mx=w-mw-10,my=10;cx.fillStyle='rgba(20,16,60,.6)';cx.beginPath();cx.roundRect(mx-5,my-5,mw+10,mh+10,10);cx.fill();
+  cx.save();cx.translate(mx,my);cx.scale(k,k);cx.fillStyle='#5cb85c';cx.fillRect(0,0,WW,WH);cx.fillStyle='#e03131';cx.fillRect(0,BELT_Y,WW,BELT_H);
+  BASES.forEach(b=>{cx.fillStyle=b===ME?'#b197fc':b.col;cx.fillRect(b.x,b.y,b.w,b.h)});bots.forEach(o=>{cx.fillStyle='#fff';cx.beginPath();cx.arc(o.x,o.y,26,0,7);cx.fill()});
+  cx.fillStyle='#ffd43b';cx.strokeStyle='#000';cx.lineWidth=8;cx.beginPath();cx.arc(P.x,P.y,36,0,7);cx.fill();cx.stroke();cx.restore();
+  if(joy&&joy.on){cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=3;cx.beginPath();cx.arc(joy.x0,joy.y0,50,0,7);cx.stroke();const l=Math.hypot(joy.dx,joy.dy),m=Math.min(50,l)/(l||1);cx.fillStyle='rgba(255,255,255,.6)';cx.beginPath();cx.arc(joy.x0+joy.dx*m,joy.y0+joy.dy*m,20,0,7);cx.fill()}}
+let last=performance.now(),hudT=0;
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(state==='play')update(dt);hudT-=dt;if(hudT<=0){hudT=.15;hud()}render(t);requestAnimationFrame(loop)}
+/* ---------- commandes ---------- */
+addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(k.startsWith('Arrow')||k===' ')e.preventDefault();if(k===' '||k==='e'||k==='Enter'){if(state==='play')doAction()}if(k==='l')lockDoor()});
+addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+cv.addEventListener('pointerdown',e=>{joy={id:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,on:true};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(joy&&joy.id===e.pointerId){joy.dx=e.clientX-joy.x0;joy.dy=e.clientY-joy.y0}});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>{if(joy&&joy.id===e.pointerId)joy=null}));
+function lockDoor(){if(state!=='play'||ME.lock>0||lockCd>0)return;ME.lock=40;lockCd=70;beep(300,.3,'sawtooth');toast('🔒 Porte laser fermée pendant 40 secondes !');hud()}
+$('lock').onclick=lockDoor;$('act').onclick=doAction;
+$('up').onclick=()=>{if(unlocked>=12)return;const c=UPC[unlocked];if(money<c){toast('Il faut 💰 '+fmt(c)+' pour agrandir ta base.');return}money-=c;unlocked+=2;toast('Ta base est plus grande ! '+unlocked+' socles 🎉');beep(700,.2,'triangle');hud();save()};
+$('go').onclick=()=>{$('over').style.display='none';state='play';beep(600,.1)};
+hud();requestAnimationFrame(loop);
+}
+</script>
+<script>window.NWF_CFG={game:'basezinzins',pill:'top:auto;bottom:52px;right:auto;left:8px',fmt:v=>v.toLocaleString('fr-FR')+' 💰/s'}</script>
+<script>
+/* Nahil World : profils famille (prénom seul) + classement famille.
+   Données : base de l'artefact, collection "famille" (lecture/écriture réservées au propriétaire et aux éditeurs).
+   Sans base (pas connecté) : sauvegarde sur cet appareil seulement. */
+(function(){
+  const CFG = window.NWF_CFG || {};
+  const GAME = CFG.game || 'jeu';
+  const LOWER = !!CFG.lower;            // true = plus petit c'est mieux (temps)
+  const FMT = CFG.fmt || (v => String(v));
+  const BOARDS = CFG.boards || {main: ''};
+  const LS_ME = 'nwf-joueur', LS_DATA = 'nwf-data-' + GAME;
+  const $ = s => document.getElementById(s);
+
+  /* ---------- prénoms ---------- */
+  function cleanName(s){
+    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
+    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+  }
+  function keyOf(name){
+    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+  }
+  const better = (a, b) => b == null || (LOWER ? a < b : a > b);
+
+  /* ---------- stockage ---------- */
+  let db = null, mode = 'wait';
+  const ready = new Promise(res => {
+    let done = false;
+    const fin = d => { if (done) return; done = true; db = d || null; mode = db ? 'db' : 'local'; res(); };
+    setTimeout(() => fin(null), 10000);
+    const t0 = Date.now();
+    (function tryUse(){
+      if (window.claude && typeof window.claude.use === 'function'){
+        Promise.resolve(window.claude.use('db')).then(fin, () => fin(null));
+      } else if (Date.now() - t0 < 3000) setTimeout(tryUse, 150);
+      else fin(null);
+    })();
+  });
+  function localAll(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || '{}') || {}; } catch(e){ return {}; } }
+  function localPut(o){ try { localStorage.setItem(LS_DATA, JSON.stringify(o)); } catch(e){} }
+
+  // lit tous les scores : [{prenom, board, best}]
+  async function loadAll(){
+    await ready;
+    if (mode === 'db'){
+      try {
+        const q = await db.collection('famille').where('game', '==', GAME).get();
+        return q.docs.map(d => d.data()).filter(r => r && typeof r.best === 'number' && r.prenom);
+      } catch(e){ console.warn('classement famille illisible', e); return null; }
+    }
+    return Object.values(localAll());
+  }
+  async function loadPlayers(){
+    await ready;
+    const set = new Map();
+    if (mode === 'db'){
+      try { (await db.collection('joueurs').get()).docs.forEach(d => { const p = d.data(); if (p && p.prenom) set.set(keyOf(p.prenom), cleanName(p.prenom)); }); }
+      catch(e){}
+    }
+    const all = await loadAll(); (all || []).forEach(r => set.set(keyOf(r.prenom), cleanName(r.prenom)));
+    try { JSON.parse(localStorage.getItem('nwf-joueurs') || '[]').forEach(p => set.set(keyOf(p), cleanName(p))); } catch(e){}
+    return [...set.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function addPlayer(name){
+    try { const l = JSON.parse(localStorage.getItem('nwf-joueurs') || '[]'); if (!l.includes(name)){ l.push(name); localStorage.setItem('nwf-joueurs', JSON.stringify(l)); } } catch(e){}
+    await ready;
+    if (mode === 'db'){
+      try { const ref = db.collection('joueurs').doc(keyOf(name)); const s = await ref.get(); if (!s.exists) await ref.set({prenom: name}); } catch(e){}
+    }
+  }
+  // enregistre un score pour un prénom ; renvoie {record, ancien}
+  async function save(name, score, board){
+    const id = GAME + '__' + board + '__' + keyOf(name);
+    await ready;
+    if (mode === 'db'){
+      const ref = db.collection('famille').doc(id);
+      let prev = null;
+      try { const s = await ref.get(); if (s.exists) prev = s.data().best; } catch(e){}
+      if (!better(score, prev)) return {record: false, ancien: prev};
+      try { await ref.set({game: GAME, board, prenom: name, best: score, at: Date.now()}); }
+      catch(e){ console.warn('score non sauvegardé', e); }
+      return {record: true, ancien: prev};
+    }
+    const all = localAll(), prev = all[id] ? all[id].best : null;
+    if (!better(score, prev)) return {record: false, ancien: prev};
+    all[id] = {game: GAME, board, prenom: name, best: score, at: Date.now()}; localPut(all);
+    return {record: true, ancien: prev};
+  }
+
+  /* ---------- interface ---------- */
+  const css = `
+#nwf-pill{position:fixed;top:50px;right:8px;z-index:9999;opacity:.92;font:700 13px/1 system-ui,sans-serif;background:rgba(20,16,60,.85);color:#fff;border:2px solid #ffd84a;border-radius:999px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nwf-pill:focus-visible{outline:3px solid #fff}
+#nwf-bg{position:fixed;inset:0;z-index:10000;background:rgba(10,8,40,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#nwf-bg[hidden]{display:none}
+#nwf-box{background:#fff;color:#22205a;border-radius:18px;max-width:380px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:16px/1.35 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#nwf-box h2{margin:0 0 8px;font-size:20px}
+#nwf-box h3{margin:16px 0 6px;font-size:17px}
+#nwf-box .nwf-chips{display:flex;flex-wrap:wrap;gap:8px}
+#nwf-box button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:#ece9ff;color:#22205a}
+#nwf-box button.on{background:#5b4bff;color:#fff}
+#nwf-box .go{background:#ffd84a}
+#nwf-box input{font:inherit;padding:9px 10px;border:2px solid #c9c3ff;border-radius:12px;width:10em}
+#nwf-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nwf-box .small{font-size:13px;color:#5a5890;margin:6px 0 0}
+#nwf-box .err{color:#c0262d;font-size:14px;min-height:1em;margin:4px 0 0}
+#nwf-box ol{margin:0;padding-left:26px}
+#nwf-box li{padding:3px 0}
+#nwf-box li span{float:right;font-weight:700}
+#nwf-box li.none{list-style:none;margin-left:-26px}
+#nwf-box li.me{color:#5b4bff;font-weight:700}
+#nwf-box .close{float:right;background:none;font-size:22px;padding:0 4px}
+#nwf-toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:10001;background:#ffd84a;color:#22205a;font:700 16px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+#nwf-toast[hidden]{display:none}`;
+  let me = '', pending = null, lastBoard = Object.keys(BOARDS)[0];
+  try { me = cleanName(localStorage.getItem(LS_ME)); } catch(e){}
+  // Prénom envoyé par le menu Nahil World dans le lien (#j + 4 chiffres hexa par lettre) ; sinon, dernier joueur gardé dans la base.
+  const noteJoueur = () => ready.then(() => { if (mode === 'db' && me) return db.collection('joueurs').doc('dernier_joueur').set({dernier: me}); }).catch(() => {});
+  function devient(n){
+    me = n; try { localStorage.setItem(LS_ME, me); } catch(e){}
+    if ($('nwf-pill')) renderPill();
+    if (pending){ const p = pending; pending = null; record(p.score, p.board); }
+  }
+  function duMenu(){
+    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    devient(n); addPlayer(n); noteJoueur();
+  }
+  duMenu(); addEventListener('hashchange', duMenu);
+  ready.then(async () => {
+    if (me || mode !== 'db') return;
+    const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
+    if (n && !me) devient(n);
+  }).catch(() => {});
+
+  function build(){
+    const st = document.createElement('style'); st.textContent = css + (CFG.pill ? '#nwf-pill{' + CFG.pill + '}' : ''); document.head.append(st);
+    const pill = document.createElement('button'); pill.id = 'nwf-pill'; pill.type = 'button';
+    pill.setAttribute('aria-label', 'Choisir le joueur et voir le classement de la famille');
+    const bg = document.createElement('div'); bg.id = 'nwf-bg'; bg.hidden = true;
+    bg.innerHTML = `<div id="nwf-box" role="dialog" aria-modal="true" aria-labelledby="nwf-t">
+      <button class="close" type="button" id="nwf-x" aria-label="Fermer">✕</button>
+      <h2 id="nwf-t">👤 Qui joue ?</h2>
+      <p class="small" id="nwf-pend" hidden></p>
+      <div class="nwf-chips" id="nwf-chips"></div>
+      <h3>Nouveau joueur</h3>
+      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <p class="small">Juste ton prénom, pas de nom de famille.</p>
+      <p class="err" id="nwf-err"></p>
+      <h3>🏆 Classement de la famille</h3>
+      <div class="nwf-chips" id="nwf-boards"></div>
+      <ol id="nwf-list"></ol>
+      <p class="small" id="nwf-mode"></p>
+    </div>`;
+    const toast = document.createElement('div'); toast.id = 'nwf-toast'; toast.hidden = true;
+    document.body.append(pill, bg, toast);
+    pill.onclick = open;
+    $('nwf-x').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    bg.addEventListener('keyup', e => e.stopPropagation());
+    $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
+    $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
+    renderPill();
+  }
+  function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
+  let toastT;
+  function showToast(t){ const el = $('nwf-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+  async function open(){
+    $('nwf-bg').hidden = false; $('nwf-err').textContent = '';
+    const p = $('nwf-pend');
+    if (pending){ p.hidden = false; p.textContent = 'Qui a fait ce score de ' + FMT(pending.score) + ' ? Choisis ton prénom pour le garder.'; }
+    else p.hidden = true;
+    await refresh();
+    (me ? $('nwf-pill') : $('nwf-in')) && (me ? null : $('nwf-in').focus());
+  }
+  function close(){
+    $('nwf-bg').hidden = true;
+    if (pending && !me) showToast('Score pas gardé : choisis ton prénom la prochaine fois');
+    pending = null;
+  }
+  async function choose(raw, isNew){
+    const n = cleanName(raw);
+    if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
+    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
+    me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
+    $('nwf-in').value = ''; $('nwf-err').textContent = '';
+    renderPill();
+    await addPlayer(me);
+    if (pending){ const p = pending; pending = null; await record(p.score, p.board); }
+    await refresh();
+    showToast('C\'est parti, ' + me + ' !');
+  }
+  async function refresh(){
+    const players = await loadPlayers();
+    const chips = $('nwf-chips'); chips.textContent = '';
+    if (!players.length){ const s = document.createElement('p'); s.className = 'small'; s.textContent = 'Personne pour l\'instant. Écris ton prénom en dessous !'; chips.append(s); }
+    players.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (keyOf(n) === keyOf(me)) b.className = 'on'; b.onclick = () => choose(n, false); chips.append(b); });
+    const bb = $('nwf-boards'); bb.textContent = '';
+    const keys = Object.keys(BOARDS);
+    if (keys.length > 1) keys.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = BOARDS[k]; if (k === lastBoard) b.className = 'on'; b.onclick = () => { lastBoard = k; refresh(); }; bb.append(b); });
+    const all = await loadAll(), ol = $('nwf-list'); ol.textContent = '';
+    if (all === null){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Classement pas joignable pour l\'instant.'; ol.append(li); }
+    else {
+      const rows = all.filter(r => (r.board || 'main') === lastBoard).sort((a, b) => LOWER ? a.best - b.best : b.best - a.best);
+      if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+      rows.forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+        li.textContent = (i === 0 ? '👑 ' : '') + cleanName(r.prenom); sp.textContent = FMT(r.best); li.append(sp);
+        if (keyOf(r.prenom) === keyOf(me)) li.className = 'me'; ol.append(li); });
+    }
+    $('nwf-mode').textContent = mode === 'db' ? 'Classement visible seulement par la famille.' : 'Scores gardés sur cet appareil seulement.';
+  }
+  async function record(score, board){
+    const r = await save(me, score, board);
+    if (r.record){
+      const all = (await loadAll()) || [];
+      const rows = all.filter(x => (x.board || 'main') === board);
+      const top = rows.every(x => keyOf(x.prenom) === keyOf(me) || !better(x.best, score) );
+      showToast(top && rows.length > 1 ? '👑 Record de la famille pour ' + me + ' !' : '🏆 Nouveau record pour ' + me + ' !');
+    }
+    return r;
+  }
+
+  window.NWF = {
+    // à appeler à la fin d'une partie
+    submit(score, board){
+      board = board || Object.keys(BOARDS)[0];
+      if (typeof score !== 'number' || !isFinite(score) || (!LOWER && score <= 0)) return Promise.resolve(null);
+      lastBoard = board;
+      if (!me){ if (!pending || pending.board !== board || better(score, pending.score)) pending = {score, board}; return Promise.resolve(null); }
+      return record(score, board);
+    },
+    get player(){ return me; },
+    _test: {cleanName, keyOf, loadAll, ready: () => ready, mode: () => mode}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+</body>
+</html>

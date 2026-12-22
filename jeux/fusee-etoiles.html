@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Fusée des Étoiles</title>
+<meta name="claude:search" content="Un jeu de fusée de Nahil World. Le héros pilote une fusée qui monte dans l'espace : on la glisse à gauche et à droite pour éviter les astéroïdes et les soucoupes des Grognons, et on ramasse des pièces, des boules de cristal et de l'essence. Avec les pièces on améliore sa fusée au garage : réservoir, bouclier, aimant, turbo et couleurs.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--gold:#ffd43b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:#fff;font:16px/1.35 "Baloo 2",system-ui,sans-serif;background:linear-gradient(180deg,#3b5bdb,#7b4fd6);overflow:hidden;display:flex;flex-direction:column;align-items:center;-webkit-user-select:none;user-select:none}
+header{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px 2px}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}h1 b{color:var(--gold)}
+.info{font-weight:700;font-size:17px;text-align:right;white-space:nowrap}
+.game{position:relative;flex:1;width:100%;display:flex;justify-content:center;align-items:center;min-height:0;padding:0 8px}
+canvas{display:block;touch-action:none;border-radius:18px;max-width:100%;max-height:100%}
+.bar{display:flex;gap:8px;justify-content:center;padding:6px 10px 4px;width:100%;max-width:560px;flex-wrap:wrap}
+.btn{font:800 19px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:8px 18px;min-height:50px;background:var(--gold);color:#5a3b00;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0003}
+.btn:disabled{background:#ced4da;color:#666;cursor:not-allowed;box-shadow:none}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.green{background:#40c057;color:#fff}.btn.blue{background:#4dabf7;color:#fff}.btn.pink{background:#f783ac;color:#fff}
+.help{font-size:14px;opacity:.9;padding:0 10px 8px;text-align:center;max-width:560px}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:#2b1d6bee;padding:20px;border-radius:18px;overflow:auto;z-index:5}
+.over h2{margin:0;font-size:34px;line-height:1.05;color:var(--gold)}
+.over p{margin:0;font-size:18px;max-width:380px}
+.hide{display:none!important}
+.toast{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#3b2a8a;border-radius:16px;padding:8px 16px;font-weight:800;font-size:20px;display:none;text-align:center;box-shadow:0 6px 0 #0003;pointer-events:none;width:max-content;max-width:90%;z-index:6}
+
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:400px}
+.item{background:#fff2;border-radius:14px;padding:8px;text-align:center;font-size:14px}
+.item b{display:block;font-size:16px}
+.item .btn{font-size:15px;min-height:38px;padding:4px 10px;margin-top:4px}
+.lvbar{color:var(--gold);letter-spacing:2px}
+</style>
+</head>
+<body>
+<header><h1>La Fusée des <b>Étoiles</b></h1><div class="info">🪙 <span id="coins">0</span> · 🚀 <span id="dist">0</span> km</div></header>
+<div class="game" id="box"><canvas id="cv" width="400" height="640" aria-label="L'espace et la fusée"></canvas>
+<div class="toast" id="toast"></div>
+<div class="over" id="over"><h2 id="ot">🚀 La Fusée des Étoiles</h2><p id="op">Glisse ton doigt (ou les flèches ← →) pour piloter la fusée. Évite les astéroïdes et les soucoupes des Grognons, ramasse les pièces 🪙 et l'essence ⛽ !</p>
+<div class="panel" id="garage"></div>
+<button class="btn green" id="go">🚀 Décoller !</button></div>
+</div>
+<div class="help">Record : <b id="best">0</b> km · ⛽ ramasse l'essence pour aller plus loin</div>
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let AC=null;function snd(f,d=.12,t='square',v=.08){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),gn=AC.createGain();o.type=t;o.frequency.value=f;gn.gain.setValueAtTime(v,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(gn);gn.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function toast(t,ms=1400){const b=$('toast');if(!b)return;b.innerHTML=t;b.style.display='block';clearTimeout(b._t);b._t=setTimeout(()=>b.style.display='none',ms)}
+function fitCanvas(cv,W,H){const box=cv.parentElement;function f(){const r=box.getBoundingClientRect();const s=Math.min((r.width-16)/W,(r.height-4)/H);cv.style.width=(W*s)+'px';cv.style.height=(H*s)+'px'}addEventListener('resize',f);f();setTimeout(f,100)}
+function cvPos(cv,e,W,H){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+/* Héros de Nahil World : cheveux bleus en pics, bandeau rouge, t-shirt rouge */
+function hero(g,x,y,s=1,dir=1){g.save();g.translate(x,y);g.scale(s*dir,s);
+ g.fillStyle='#1c3d8f';g.fillRect(-7,14,6,14);g.fillRect(1,14,6,14);g.fillStyle='#333';g.fillRect(-8,26,8,4);g.fillRect(0,26,8,4);
+ g.fillStyle='#e03131';rr(g,-10,-2,20,18,5);g.fill();g.fillStyle='#f1c27d';g.fillRect(-14,0,5,12);g.fillRect(9,0,5,12);
+ g.fillStyle='#f1c27d';g.beginPath();g.arc(0,-12,11,0,7);g.fill();
+ g.fillStyle='#1971c2';g.beginPath();g.moveTo(-12,-14);for(let i=0;i<6;i++){g.lineTo(-12+i*4.8+2.4,-30+(i%2)*5);g.lineTo(-12+(i+1)*4.8,-18)}g.lineTo(12,-14);g.closePath();g.fill();
+ g.fillStyle='#e03131';g.fillRect(-12,-17,24,4);
+ g.fillStyle='#fff';g.beginPath();g.arc(-4,-11,3,0,7);g.arc(4,-11,3,0,7);g.fill();g.fillStyle='#222';g.beginPath();g.arc(-3.4,-11,1.6,0,7);g.arc(4.6,-11,1.6,0,7);g.fill();
+ g.strokeStyle='#8a4b2a';g.lineWidth=1.5;g.beginPath();g.arc(0,-6,3.5,.2,2.9);g.stroke();g.restore()}
+/* Grognon : petite boule violette grincheuse */
+function grognon(g,x,y,r,col='#9c36b5',t=0){g.save();g.translate(x,y);const b=Math.sin(t*8)*1.5;g.fillStyle=col;g.beginPath();g.ellipse(0,b,r,r*.92,0,0,7);g.fill();
+ g.fillStyle='#0002';g.beginPath();g.ellipse(0,r*.5+b,r*.8,r*.35,0,0,7);g.fill();
+ g.fillStyle='#fff';g.beginPath();g.arc(-r*.35,-r*.15+b,r*.26,0,7);g.arc(r*.35,-r*.15+b,r*.26,0,7);g.fill();g.fillStyle='#c92a2a';g.beginPath();g.arc(-r*.32,-r*.1+b,r*.12,0,7);g.arc(r*.32,-r*.1+b,r*.12,0,7);g.fill();
+ g.strokeStyle='#222';g.lineWidth=r*.12;g.beginPath();g.moveTo(-r*.6,-r*.5+b);g.lineTo(-r*.12,-r*.32+b);g.moveTo(r*.6,-r*.5+b);g.lineTo(r*.12,-r*.32+b);g.moveTo(-r*.3,r*.35+b);g.quadraticCurveTo(0,r*.15+b,r*.3,r*.35+b);g.stroke();g.restore()}
+
+const W=400,H=640,cv=$('cv'),g=cv.getContext('2d');fitCanvas(cv,W,H);
+const UP=[{k:'fuel',n:'⛽ Réservoir',d:"Plus d'essence",max:5,c:30},{k:'shield',n:'🛡️ Bouclier',d:'Résiste aux chocs',max:3,c:60},{k:'magnet',n:'🧲 Aimant',d:'Attire les pièces',max:4,c:40},{k:'turbo',n:'⚡ Turbo',d:'Démarre plus loin',max:4,c:50}];
+const SKINS=[{n:'Rouge',p:0,c:['#e03131','#fff']},{n:'Bleue',p:80,c:['#1c7ed6','#ffd43b']},{n:'Dorée',p:250,c:['#fab005','#fff3bf']},{n:'Arc-en-ciel',p:600,c:['rainbow','#fff']}];
+const SAVE=NWP('fusee');let S={coins:0,up:{fuel:0,shield:0,magnet:0,turbo:0},skin:0,skins:[1,0,0,0],best:0};
+function load(){const s=SAVE.get();if(s&&s.up)S=Object.assign(S,s)}load();SAVE.onFound(()=>{load();if(state!=='play')garage()});
+let state='menu',R,objs=[],stars=[],parts=[],t=0,dist=0,fuel,sh,runCoins,spawnT=0,speed,keys={},boost=0;
+for(let i=0;i<70;i++)stars.push({x:rnd(0,W),y:rnd(0,H),z:rnd(.3,1)});
+const cost=(u,l)=>Math.round(u.c*Math.pow(l+1,1.6));
+function hud(){$('coins').textContent=S.coins;$('dist').textContent=Math.floor(dist);$('best').textContent=S.best}
+function garage(){hud();let h='';UP.forEach(u=>{const l=S.up[u.k];h+=`<div class="item"><b>${u.n}</b>${u.d}<br><span class="lvbar">${'●'.repeat(l)}${'○'.repeat(u.max-l)}</span><br>${l>=u.max?'✅ Maximum':`<button class="btn" data-u="${u.k}" ${S.coins<cost(u,l)?'disabled':''}>${cost(u,l)} 🪙</button>`}</div>`});
+ SKINS.forEach((s,i)=>{h+=`<div class="item"><b>🎨 Fusée ${s.n}</b>${S.skins[i]?(S.skin===i?'✅ Choisie':`<button class="btn" data-s="${i}">Choisir</button>`):`<button class="btn" data-buys="${i}" ${S.coins<s.p?'disabled':''}>${s.p} 🪙</button>`}</div>`});
+ $('garage').innerHTML=h}
+garage();
+$('garage').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.u){const u=UP.find(x=>x.k===b.dataset.u);S.coins-=cost(u,S.up[u.k]);S.up[u.k]++;toast(u.n+' amélioré !')}
+ else if(b.dataset.buys){const i=+b.dataset.buys;S.coins-=SKINS[i].p;S.skins[i]=1;S.skin=i}else if(b.dataset.s)S.skin=+b.dataset.s;
+ snd(800,.1,'triangle');SAVE.set(S);garage()};
+$('go').onclick=start;
+function start(){$('over').classList.add('hide');R={x:W/2,y:H-130,vx:0};objs=[];parts=[];dist=0;fuel=1;sh=S.up.shield;runCoins=0;speed=220;spawnT=0;boost=S.up.turbo*1.5;state='play';snd(200,.4,'sawtooth');hud()}
+addEventListener('keydown',e=>{keys[e.code]=1;if((e.code==='Space'||e.code==='Enter')&&state!=='play'&&!$('over').classList.contains('hide')){e.preventDefault();start()}});addEventListener('keyup',e=>keys[e.code]=0);
+let drag=null;cv.addEventListener('pointerdown',e=>{drag=cvPos(cv,e,W,H).x-R?.x});cv.addEventListener('pointermove',e=>{if(drag!==null&&state==='play'&&e.buttons)R.x=Math.max(24,Math.min(W-24,cvPos(cv,e,W,H).x-drag))});addEventListener('pointerup',()=>drag=null);
+function spawn(){const km=dist,r=Math.random();
+ if(r<.42)objs.push({t:'rock',x:rnd(20,W-20),y:-40,r:rnd(16,30+Math.min(km/40,18)),vx:rnd(-30,30),a:0,va:rnd(-2,2)});
+ else if(r<.52&&km>15)objs.push({t:'ufo',x:Math.random()<.5?-30:W+30,y:-20,r:22,vx:0,dir:0});
+ else if(r<.82){const x=rnd(30,W-30);for(let i=0;i<5;i++)objs.push({t:'coin',x:x+Math.sin(i)*20,y:-30-i*34,r:10})}
+ else if(r<.94)objs.push({t:'fuel',x:rnd(30,W-30),y:-30,r:15});
+ else objs.push({t:'ball',x:rnd(30,W-30),y:-30,r:14,n:1+Math.floor(Math.random()*7)})}
+function burst(x,y,c,n=14,sp=160){for(let i=0;i<n;i++)parts.push({x,y,vx:rnd(-sp,sp),vy:rnd(-sp,sp),l:rnd(.4,.9),c})}
+function crash(o){if(sh>0){sh--;burst(o.x,o.y,'#74c0fc',18);o.dead=1;snd(300,.2,'triangle');toast('🛡️ Bouclier ! ('+sh+' restant'+(sh>1?'s':'')+')',900);return}end('💥 Boum !')}
+function end(why){state='over';burst(R.x,R.y,'#ff922b',40,240);snd(90,.6,'sawtooth');const km=Math.floor(dist),rec=km>S.best;if(rec)S.best=km;S.coins+=runCoins;SAVE.set(S);try{NWF.submit(km)}catch(e){}
+ setTimeout(()=>{$('ot').textContent=why;$('op').innerHTML=`Tu as volé <b>${km} km</b> et gagné <b>${runCoins} 🪙</b>.`+(rec?'<br>🏆 Nouveau record !':'')+'<br>Améliore ta fusée au garage :';garage();$('go').textContent='🚀 Redécoller !';$('over').classList.remove('hide')},900)}
+function frame(ts){const dt=Math.min(.05,(ts-(t*1000||ts))/1000);t=ts/1000;
+ const sp=state==='play'?speed*(boost>0?2.2:1):60;
+ stars.forEach(s=>{s.y+=sp*s.z*dt*.5;if(s.y>H){s.y=0;s.x=rnd(0,W)}});
+ if(state==='play'){
+  if(keys.ArrowLeft||keys.KeyA)R.x-=330*dt;if(keys.ArrowRight||keys.KeyD)R.x+=330*dt;R.x=Math.max(24,Math.min(W-24,R.x));
+  boost=Math.max(0,boost-dt);dist+=sp*dt/40;speed=220+Math.min(dist*1.1,260);fuel-=dt/(14+S.up.fuel*5)*(boost>0?0:1);if(fuel<=0){fuel=0;end("⛽ Plus d'essence !")}
+  spawnT-=dt*(1+Math.min(dist/300,1.2));if(spawnT<=0){spawn();spawnT=rnd(.45,.8)}
+  const mag=S.up.magnet*45;
+  objs.forEach(o=>{o.y+=sp*dt;if(o.t==='rock'){o.x+=o.vx*dt;o.a+=o.va*dt}
+   if(o.t==='ufo'){o.dir=o.dir||(o.x<0?1:-1);o.x+=o.dir*110*dt;o.y-=sp*dt*.55}
+   if((o.t==='coin'||o.t==='ball')&&mag){const d=Math.hypot(R.x-o.x,R.y-o.y);if(d<mag+40){o.x+=(R.x-o.x)*dt*6;o.y+=(R.y-o.y)*dt*6}}
+   const d=Math.hypot(R.x-o.x,R.y-o.y);if(state==='play'&&!o.dead&&d<o.r+(o.t==='rock'||o.t==='ufo'?14:22)){
+    if(o.t==='coin'){o.dead=1;runCoins++;snd(1300,.05,'triangle',.05)}
+    else if(o.t==='fuel'){o.dead=1;fuel=Math.min(1,fuel+.35);snd(500,.15,'triangle');toast('⛽ +essence',600)}
+    else if(o.t==='ball'){o.dead=1;runCoins+=10;boost=1.2;snd(900,.2,'triangle');burst(o.x,o.y,'#4dabf7');toast('🔮 +10 🪙 et turbo !',800)}
+    else crash(o)}});
+  objs=objs.filter(o=>!o.dead&&o.y<H+60&&o.x>-60&&o.x<W+60);hud();
+  if(boost>0||Math.random()<.9)parts.push({x:R.x+rnd(-6,6),y:R.y+34,vx:rnd(-20,20),vy:rnd(120,220),l:rnd(.2,.4),c:pick(['#ffd43b','#ff922b','#fff'])})}
+ parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt});parts=parts.filter(p=>p.l>0);
+ draw();requestAnimationFrame(frame)}
+function rocket(x,y){const sk=SKINS[S.skin].c;g.save();g.translate(x,y);g.rotate(R?Math.max(-.25,Math.min(.25,0)):0);
+ let body=sk[0];if(body==='rainbow'){body=g.createLinearGradient(-16,0,16,0);['#ff6b6b','#ffd43b','#51cf66','#4dabf7','#cc5de8'].forEach((c,i)=>body.addColorStop(i/4,c))}
+ g.fillStyle=sk[0]==='rainbow'?'#7048e8':sk[0];g.beginPath();g.moveTo(-16,14);g.lineTo(-28,34);g.lineTo(-12,30);g.fill();g.beginPath();g.moveTo(16,14);g.lineTo(28,34);g.lineTo(12,30);g.fill();
+ g.fillStyle=sk[1];g.beginPath();g.moveTo(0,-44);g.quadraticCurveTo(20,-20,16,30);g.lineTo(-16,30);g.quadraticCurveTo(-20,-20,0,-44);g.fill();
+ g.fillStyle=body;g.beginPath();g.moveTo(0,-44);g.quadraticCurveTo(10,-34,12,-26);g.lineTo(-12,-26);g.quadraticCurveTo(-10,-34,0,-44);g.fill();g.fillRect(-15,18,30,12);
+ g.fillStyle='#74c0fc';g.strokeStyle='#495057';g.lineWidth=3;g.beginPath();g.arc(0,-6,10,0,7);g.fill();g.stroke();
+ g.save();g.beginPath();g.arc(0,-6,9,0,7);g.clip();g.fillStyle='#1971c2';g.beginPath();g.moveTo(-8,-6);for(let i=0;i<4;i++){g.lineTo(-6+i*4,-16);g.lineTo(-4+i*4,-9)}g.lineTo(8,-6);g.fill();g.fillStyle='#f1c27d';g.beginPath();g.arc(0,-1,6,0,7);g.fill();g.fillStyle='#e03131';g.fillRect(-8,-8,16,3);g.restore();
+ if(sh>0&&state==='play'){g.strokeStyle=`rgba(116,192,252,${.5+Math.sin(t*6)*.2})`;g.lineWidth=3;g.beginPath();g.arc(0,-4,40,0,7);g.stroke()}
+ g.restore()}
+function draw(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0b0626');gr.addColorStop(1,'#3b2a8a');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle='#fff';stars.forEach(s=>{g.globalAlpha=s.z;g.fillRect(s.x,s.y,s.z*2.5,s.z*2.5*(boost>0?4:1))});g.globalAlpha=1;
+ g.fillStyle='#ffa8a855';g.beginPath();g.arc(330,(120+t*8)%(H+200)-100,40,0,7);g.fill();
+ objs.forEach(o=>{g.save();g.translate(o.x,o.y);
+  if(o.t==='rock'){g.rotate(o.a);g.fillStyle='#868e96';g.beginPath();for(let i=0;i<9;i++){const a=i/9*6.28,q=o.r*(.82+((i*7)%3)*.09);g.lineTo(Math.cos(a)*q,Math.sin(a)*q)}g.fill();g.fillStyle='#495057';g.beginPath();g.arc(-o.r*.3,-o.r*.2,o.r*.22,0,7);g.arc(o.r*.35,o.r*.25,o.r*.16,0,7);g.fill()}
+  if(o.t==='ufo'){g.fillStyle='#a5d8ff88';g.beginPath();g.arc(0,-6,14,Math.PI,0);g.fill();grognon(g,0,-8,9,'#9c36b5',t);g.fillStyle='#adb5bd';g.beginPath();g.ellipse(0,2,28,9,0,0,7);g.fill();g.fillStyle='#ffd43b';for(let i=-2;i<=2;i++){g.beginPath();g.arc(i*10,3,2.5,0,7);g.fill()}}
+  if(o.t==='coin'){g.fillStyle='#fab005';g.beginPath();g.ellipse(0,0,10*Math.abs(Math.cos(t*4+o.y*.02))+2,10,0,0,7);g.fill();g.fillStyle='#ffe066';g.beginPath();g.arc(0,0,5,0,7);g.fill()}
+  if(o.t==='fuel'){g.fillStyle='#e03131';rr(g,-11,-14,22,28,5);g.fill();g.fillStyle='#fff';g.font='800 14px sans-serif';g.textAlign='center';g.fillText('⛽',0,6)}
+  if(o.t==='ball'){const q=g.createRadialGradient(-4,-4,1,0,0,14);q.addColorStop(0,'#fff');q.addColorStop(1,'#339af0');g.fillStyle=q;g.beginPath();g.arc(0,0,14,0,7);g.fill();g.fillStyle='#ffd43b';g.font='10px sans-serif';g.textAlign='center';g.fillText('★'.repeat(Math.min(o.n,3)),0,4)}
+  g.restore()});
+ parts.forEach(p=>{g.globalAlpha=Math.max(0,Math.min(1,p.l*2));g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,3,0,7);g.fill()});g.globalAlpha=1;
+ if(R&&state!=='over')rocket(R.x,R.y);else if(!R)rocket(W/2,H-130);
+ if(state==='play'){g.fillStyle='#0008';rr(g,12,12,130,18,9);g.fill();g.fillStyle=fuel<.25?'#ff6b6b':'#51cf66';rr(g,14,14,126*fuel,14,7);g.fill();g.fillStyle='#fff';g.font='700 12px "Baloo 2"';g.textAlign='left';g.fillText('⛽ essence',18,25);
+  g.textAlign='right';g.font='800 16px "Baloo 2"';g.fillText('🪙 +'+runCoins,W-14,28);if(sh)g.fillText('🛡️'.repeat(sh),W-14,50)}}
+requestAnimationFrame(frame);
+}
+</script>
+<script>window.NWF_CFG={game:'fusee',pill:'top:44px;right:8px;left:auto',fmt:v=>v+' km'}</script>
+<script>
+/* Nahil World : profils famille (prénom seul) + classement famille.
+   Données : base de l'artefact, collection "famille" (lecture/écriture réservées au propriétaire et aux éditeurs).
+   Sans base (pas connecté) : sauvegarde sur cet appareil seulement. */
+(function(){
+  const CFG = window.NWF_CFG || {};
+  const GAME = CFG.game || 'jeu';
+  const LOWER = !!CFG.lower;            // true = plus petit c'est mieux (temps)
+  const FMT = CFG.fmt || (v => String(v));
+  const BOARDS = CFG.boards || {main: ''};
+  const LS_ME = 'nwf-joueur', LS_DATA = 'nwf-data-' + GAME;
+  const $ = s => document.getElementById(s);
+
+  /* ---------- prénoms ---------- */
+  function cleanName(s){
+    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
+    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+  }
+  function keyOf(name){
+    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+  }
+  const better = (a, b) => b == null || (LOWER ? a < b : a > b);
+
+  /* ---------- stockage ---------- */
+  let db = null, mode = 'wait';
+  const ready = new Promise(res => {
+    let done = false;
+    const fin = d => { if (done) return; done = true; db = d || null; mode = db ? 'db' : 'local'; res(); };
+    setTimeout(() => fin(null), 10000);
+    const t0 = Date.now();
+    (function tryUse(){
+      if (window.claude && typeof window.claude.use === 'function'){
+        Promise.resolve(window.claude.use('db')).then(fin, () => fin(null));
+      } else if (Date.now() - t0 < 3000) setTimeout(tryUse, 150);
+      else fin(null);
+    })();
+  });
+  function localAll(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || '{}') || {}; } catch(e){ return {}; } }
+  function localPut(o){ try { localStorage.setItem(LS_DATA, JSON.stringify(o)); } catch(e){} }
+
+  // lit tous les scores : [{prenom, board, best}]
+  async function loadAll(){
+    await ready;
+    if (mode === 'db'){
+      try {
+        const q = await db.collection('famille').where('game', '==', GAME).get();
+        return q.docs.map(d => d.data()).filter(r => r && typeof r.best === 'number' && r.prenom);
+      } catch(e){ console.warn('classement famille illisible', e); return null; }
+    }
+    return Object.values(localAll());
+  }
+  async function loadPlayers(){
+    await ready;
+    const set = new Map();
+    if (mode === 'db'){
+      try { (await db.collection('joueurs').get()).docs.forEach(d => { const p = d.data(); if (p && p.prenom) set.set(keyOf(p.prenom), cleanName(p.prenom)); }); }
+      catch(e){}
+    }
+    const all = await loadAll(); (all || []).forEach(r => set.set(keyOf(r.prenom), cleanName(r.prenom)));
+    try { JSON.parse(localStorage.getItem('nwf-joueurs') || '[]').forEach(p => set.set(keyOf(p), cleanName(p))); } catch(e){}
+    return [...set.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function addPlayer(name){
+    try { const l = JSON.parse(localStorage.getItem('nwf-joueurs') || '[]'); if (!l.includes(name)){ l.push(name); localStorage.setItem('nwf-joueurs', JSON.stringify(l)); } } catch(e){}
+    await ready;
+    if (mode === 'db'){
+      try { const ref = db.collection('joueurs').doc(keyOf(name)); const s = await ref.get(); if (!s.exists) await ref.set({prenom: name}); } catch(e){}
+    }
+  }
+  // enregistre un score pour un prénom ; renvoie {record, ancien}
+  async function save(name, score, board){
+    const id = GAME + '__' + board + '__' + keyOf(name);
+    await ready;
+    if (mode === 'db'){
+      const ref = db.collection('famille').doc(id);
+      let prev = null;
+      try { const s = await ref.get(); if (s.exists) prev = s.data().best; } catch(e){}
+      if (!better(score, prev)) return {record: false, ancien: prev};
+      try { await ref.set({game: GAME, board, prenom: name, best: score, at: Date.now()}); }
+      catch(e){ console.warn('score non sauvegardé', e); }
+      return {record: true, ancien: prev};
+    }
+    const all = localAll(), prev = all[id] ? all[id].best : null;
+    if (!better(score, prev)) return {record: false, ancien: prev};
+    all[id] = {game: GAME, board, prenom: name, best: score, at: Date.now()}; localPut(all);
+    return {record: true, ancien: prev};
+  }
+
+  /* ---------- interface ---------- */
+  const css = `
+#nwf-pill{position:fixed;top:50px;right:8px;z-index:9999;opacity:.92;font:700 13px/1 system-ui,sans-serif;background:rgba(20,16,60,.85);color:#fff;border:2px solid #ffd84a;border-radius:999px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nwf-pill:focus-visible{outline:3px solid #fff}
+#nwf-bg{position:fixed;inset:0;z-index:10000;background:rgba(10,8,40,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#nwf-bg[hidden]{display:none}
+#nwf-box{background:#fff;color:#22205a;border-radius:18px;max-width:380px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:16px/1.35 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#nwf-box h2{margin:0 0 8px;font-size:20px}
+#nwf-box h3{margin:16px 0 6px;font-size:17px}
+#nwf-box .nwf-chips{display:flex;flex-wrap:wrap;gap:8px}
+#nwf-box button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:#ece9ff;color:#22205a}
+#nwf-box button.on{background:#5b4bff;color:#fff}
+#nwf-box .go{background:#ffd84a}
+#nwf-box input{font:inherit;padding:9px 10px;border:2px solid #c9c3ff;border-radius:12px;width:10em}
+#nwf-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nwf-box .small{font-size:13px;color:#5a5890;margin:6px 0 0}
+#nwf-box .err{color:#c0262d;font-size:14px;min-height:1em;margin:4px 0 0}
+#nwf-box ol{margin:0;padding-left:26px}
+#nwf-box li{padding:3px 0}
+#nwf-box li span{float:right;font-weight:700}
+#nwf-box li.none{list-style:none;margin-left:-26px}
+#nwf-box li.me{color:#5b4bff;font-weight:700}
+#nwf-box .close{float:right;background:none;font-size:22px;padding:0 4px}
+#nwf-toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:10001;background:#ffd84a;color:#22205a;font:700 16px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+#nwf-toast[hidden]{display:none}`;
+  let me = '', pending = null, lastBoard = Object.keys(BOARDS)[0];
+  try { me = cleanName(localStorage.getItem(LS_ME)); } catch(e){}
+  // Prénom envoyé par le menu Nahil World dans le lien (#j + 4 chiffres hexa par lettre) ; sinon, dernier joueur gardé dans la base.
+  const noteJoueur = () => ready.then(() => { if (mode === 'db' && me) return db.collection('joueurs').doc('dernier_joueur').set({dernier: me}); }).catch(() => {});
+  function devient(n){
+    me = n; try { localStorage.setItem(LS_ME, me); } catch(e){}
+    if ($('nwf-pill')) renderPill();
+    if (pending){ const p = pending; pending = null; record(p.score, p.board); }
+  }
+  function duMenu(){
+    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    devient(n); addPlayer(n); noteJoueur();
+  }
+  duMenu(); addEventListener('hashchange', duMenu);
+  ready.then(async () => {
+    if (me || mode !== 'db') return;
+    const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
+    if (n && !me) devient(n);
+  }).catch(() => {});
+
+  function build(){
+    const st = document.createElement('style'); st.textContent = css + (CFG.pill ? '#nwf-pill{' + CFG.pill + '}' : ''); document.head.append(st);
+    const pill = document.createElement('button'); pill.id = 'nwf-pill'; pill.type = 'button';
+    pill.setAttribute('aria-label', 'Choisir le joueur et voir le classement de la famille');
+    const bg = document.createElement('div'); bg.id = 'nwf-bg'; bg.hidden = true;
+    bg.innerHTML = `<div id="nwf-box" role="dialog" aria-modal="true" aria-labelledby="nwf-t">
+      <button class="close" type="button" id="nwf-x" aria-label="Fermer">✕</button>
+      <h2 id="nwf-t">👤 Qui joue ?</h2>
+      <p class="small" id="nwf-pend" hidden></p>
+      <div class="nwf-chips" id="nwf-chips"></div>
+      <h3>Nouveau joueur</h3>
+      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <p class="small">Juste ton prénom, pas de nom de famille.</p>
+      <p class="err" id="nwf-err"></p>
+      <h3>🏆 Classement de la famille</h3>
+      <div class="nwf-chips" id="nwf-boards"></div>
+      <ol id="nwf-list"></ol>
+      <p class="small" id="nwf-mode"></p>
+    </div>`;
+    const toast = document.createElement('div'); toast.id = 'nwf-toast'; toast.hidden = true;
+    document.body.append(pill, bg, toast);
+    pill.onclick = open;
+    $('nwf-x').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    bg.addEventListener('keyup', e => e.stopPropagation());
+    $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
+    $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
+    renderPill();
+  }
+  function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
+  let toastT;
+  function showToast(t){ const el = $('nwf-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+  async function open(){
+    $('nwf-bg').hidden = false; $('nwf-err').textContent = '';
+    const p = $('nwf-pend');
+    if (pending){ p.hidden = false; p.textContent = 'Qui a fait ce score de ' + FMT(pending.score) + ' ? Choisis ton prénom pour le garder.'; }
+    else p.hidden = true;
+    await refresh();
+    (me ? $('nwf-pill') : $('nwf-in')) && (me ? null : $('nwf-in').focus());
+  }
+  function close(){
+    $('nwf-bg').hidden = true;
+    if (pending && !me) showToast('Score pas gardé : choisis ton prénom la prochaine fois');
+    pending = null;
+  }
+  async function choose(raw, isNew){
+    const n = cleanName(raw);
+    if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
+    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
+    me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
+    $('nwf-in').value = ''; $('nwf-err').textContent = '';
+    renderPill();
+    await addPlayer(me);
+    if (pending){ const p = pending; pending = null; await record(p.score, p.board); }
+    await refresh();
+    showToast('C\'est parti, ' + me + ' !');
+  }
+  async function refresh(){
+    const players = await loadPlayers();
+    const chips = $('nwf-chips'); chips.textContent = '';
+    if (!players.length){ const s = document.createElement('p'); s.className = 'small'; s.textContent = 'Personne pour l\'instant. Écris ton prénom en dessous !'; chips.append(s); }
+    players.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (keyOf(n) === keyOf(me)) b.className = 'on'; b.onclick = () => choose(n, false); chips.append(b); });
+    const bb = $('nwf-boards'); bb.textContent = '';
+    const keys = Object.keys(BOARDS);
+    if (keys.length > 1) keys.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = BOARDS[k]; if (k === lastBoard) b.className = 'on'; b.onclick = () => { lastBoard = k; refresh(); }; bb.append(b); });
+    const all = await loadAll(), ol = $('nwf-list'); ol.textContent = '';
+    if (all === null){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Classement pas joignable pour l\'instant.'; ol.append(li); }
+    else {
+      const rows = all.filter(r => (r.board || 'main') === lastBoard).sort((a, b) => LOWER ? a.best - b.best : b.best - a.best);
+      if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+      rows.forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+        li.textContent = (i === 0 ? '👑 ' : '') + cleanName(r.prenom); sp.textContent = FMT(r.best); li.append(sp);
+        if (keyOf(r.prenom) === keyOf(me)) li.className = 'me'; ol.append(li); });
+    }
+    $('nwf-mode').textContent = mode === 'db' ? 'Classement visible seulement par la famille.' : 'Scores gardés sur cet appareil seulement.';
+  }
+  async function record(score, board){
+    const r = await save(me, score, board);
+    if (r.record){
+      const all = (await loadAll()) || [];
+      const rows = all.filter(x => (x.board || 'main') === board);
+      const top = rows.every(x => keyOf(x.prenom) === keyOf(me) || !better(x.best, score) );
+      showToast(top && rows.length > 1 ? '👑 Record de la famille pour ' + me + ' !' : '🏆 Nouveau record pour ' + me + ' !');
+    }
+    return r;
+  }
+
+  window.NWF = {
+    // à appeler à la fin d'une partie
+    submit(score, board){
+      board = board || Object.keys(BOARDS)[0];
+      if (typeof score !== 'number' || !isFinite(score) || (!LOWER && score <= 0)) return Promise.resolve(null);
+      lastBoard = board;
+      if (!me){ if (!pending || pending.board !== board || better(score, pending.score)) pending = {score, board}; return Promise.resolve(null); }
+      return record(score, board);
+    },
+    get player(){ return me; },
+    _test: {cleanName, keyOf, loadAll, ready: () => ready, mode: () => mode}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+
+</script>
+</body>
+</html>

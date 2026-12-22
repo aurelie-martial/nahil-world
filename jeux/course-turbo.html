@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course Turbo-Nuages</title>
+<meta name="claude:search" content="Un jeu de course de karts vu du dessus de Nahil World. Le héros aux cheveux bleus fait 3 tours d'une piste violette posée dans le ciel, contre Robo-Nuage, Patatou et Brocoli Disco. Flèches dorées de turbo, boules de cristal qui donnent un super turbo, et nuages mous qui ralentissent hors de la piste. Le kart avance tout seul : on tourne à gauche et à droite.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: course rapide et joyeuse, compte à rebours et podium.
+IDEA: un circuit de karts construit dans le ciel, sur les nuages.
+PICTURE: la piste vue du dessus, qui suit le kart du héros, avec une mini-carte.
+COLOUR and TYPE: ciel bleu, piste violette bordée d'or, nuages blancs, Baloo 2.
+LAYOUT: barre tour/place en haut, piste plein écran, boutons gauche/droite en bas.
+*/
+:root{color-scheme:light dark;--gold:#ffd43b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:#fff;font:16px/1.35 "Baloo 2",system-ui,sans-serif;background:linear-gradient(180deg,#3b5bdb,#7b4fd6);overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px 4px;flex-wrap:wrap}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}h1 b{color:var(--gold)}
+.info{font-weight:700;font-size:18px;text-align:right}
+.game{position:relative;flex:1;min-height:0;margin:0 8px 8px;border-radius:18px;overflow:hidden;box-shadow:0 6px 0 #0003}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.pads{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:space-between;padding:0 12px;pointer-events:none}
+.pads div{display:flex;gap:10px}
+.pads button{pointer-events:auto;width:76px;height:76px;border:0;border-radius:50%;font:800 30px "Baloo 2",sans-serif;background:#ffffffcc;color:#3b2a8a;box-shadow:0 4px 0 #0003;touch-action:none;-webkit-user-select:none;user-select:none}
+.pads button.on{background:var(--gold)}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:#2b1d6bcc;padding:20px}
+.over h2{margin:0;font-size:38px;line-height:1.05;color:var(--gold)}
+.over p{margin:0;font-size:18px;max-width:340px}
+.over ol{margin:0;padding-left:28px;text-align:left;font-size:19px;font-weight:700}
+.btn{font:700 20px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:10px 26px;min-height:48px;background:var(--gold);color:#5a3b00;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:focus-visible,.pads button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.big{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:90px;font-weight:800;color:var(--gold);text-shadow:0 6px 0 #0005;pointer-events:none}
+@media(hover:hover) and (pointer:fine){.pads{display:none}}
+</style>
+</head>
+<body>
+<header><h1>Course <b>Turbo-Nuages</b></h1><div class="info"><span id="lap">Tour 1/3</span> · <span id="pos">1er</span> · <span id="tm">0,0 s</span></div></header>
+<div class="game" id="box"><canvas id="cv" aria-label="La piste de course"></canvas>
+<div class="big" id="big"></div>
+<div class="pads"><div><button id="bl" aria-label="Tourner à gauche">◀</button><button id="br" aria-label="Tourner à droite">▶</button></div><div><button id="bb" aria-label="Freiner" style="font-size:18px">Frein</button></div></div>
+<div class="over" id="over"><h2 id="ot">Course Turbo-Nuages</h2><p id="op">Ton kart avance tout seul ! Tourne à gauche et à droite pour rester sur la piste. Passe sur les flèches dorées et attrape les boules de cristal pour un turbo !</p><ol id="rank"></ol><button class="btn" id="cont" style="display:none">Continuer ma course</button><button class="btn" id="go">Démarrer !</button></div></div>
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+{
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const CP=[[300,250],[1000,170],[1650,300],[1820,700],[1560,1000],[1150,860],[850,1060],[1120,1300],[600,1380],[230,1120],[340,700]];
+const LAPS=3,RW=150;
+const TR=[];for(let i=0;i<CP.length;i++){const p0=CP[(i-1+CP.length)%CP.length],p1=CP[i],p2=CP[(i+1)%CP.length],p3=CP[(i+2)%CP.length];
+  for(let k=0;k<30;k++){const t=k/30,t2=t*t,t3=t2*t;TR.push([0,1].map(j=>.5*((2*p1[j])+(-p0[j]+p2[j])*t+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2+(-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3)))}}
+const N=TR.length,PADS=[45,140,230,300],CLOUDS=[];for(let i=0;i<60;i++)CLOUDS.push([Math.random()*2200-100,Math.random()*1700-100,30+Math.random()*50]);
+const SAVE=NWP('course');
+let cars,balls,state='menu',time=0,cd=0,keys={},tl=0,tr=0,tb=0,best=null,parts=[];
+try{best=+localStorage.getItem('nahil-course')||null}catch(e){}
+const RIV=[{n:'Robo-Nuage',c:'#e9ecef',sp:400},{n:'Patatou',c:'#c98b4b',sp:385},{n:'Brocoli Disco',c:'#51cf66',sp:410}];
+function near(c){let bi=c.i,bd=1e12;for(let k=-15;k<30;k++){const j=(c.i+k+N)%N,d=(TR[j][0]-c.x)**2+(TR[j][1]-c.y)**2;if(d<bd){bd=d;bi=j}}return[bi,Math.sqrt(bd)]}
+function start(){
+  const a0=Math.atan2(TR[1][1]-TR[0][1],TR[1][0]-TR[0][0]);
+  const mk=(n,c,sp,me,k)=>{const j=N-4-Math.floor(k/2)*4,side=k%2?1:-1,nx=-Math.sin(a0),ny=Math.cos(a0);return{n,c,sp,me,x:TR[j][0]+nx*side*35,y:TR[j][1]+ny*side*35,a:a0,v:0,i:j,lap:0,turbo:0,done:0,off:(k-1.5)*25}};
+  cars=[mk('Toi','#e03131',0,true,3),...RIV.map((r,k)=>mk(r.n,r.c,r.sp,false,k))];
+  balls=[60,120,190,265].map(i=>({i,x:TR[i][0],y:TR[i][1],t:0}));
+  time=0;cd=3.5;parts=[];skids=[];state='count';$('over').style.display='none';
+}
+const prog=c=>c.lap*N+(c.i>N-40&&c.lap===0?c.i-N:c.i);
+function rankList(){return[...cars].sort((a,b)=>(b.done?1e9-b.done:prog(b))-(a.done?1e9-a.done:prog(a)))}
+const ord=n=>n===1?'1er':n+'e';
+function update(dt){
+  for(const c of cars){
+    if(c.done&&!c.me){c.v*=.98}
+    let steer=0,max,acc=320;
+    if(c.me){steer=(keys.ArrowRight||keys.d||tr?1:0)-(keys.ArrowLeft||keys.q||keys.a||tl?1:0);max=430;if(keys.ArrowDown||keys.s||tb)max=120;if(c.done)max=0}
+    else{const tg=TR[(c.i+14)%N],nx=TR[(c.i+15)%N],dxn=-(nx[1]-tg[1]),dyn=nx[0]-tg[0],l=Math.hypot(dxn,dyn)||1;
+      const tx=tg[0]+dxn/l*c.off,ty=tg[1]+dyn/l*c.off;let da=Math.atan2(ty-c.y,tx-c.x)-c.a;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+      steer=Math.max(-1,Math.min(1,da*3));const me=cars[0];max=c.sp*(prog(c)<prog(me)-20?1.1:prog(c)>prog(me)+60?.9:1)*(1-Math.min(.35,Math.abs(da)*.5))}
+    const [ni,dist]=near(c);const off=dist>RW/2;if(off)max=Math.min(max,190);
+    if(c.turbo>0){c.turbo-=dt;max=Math.max(max,640);acc=900}
+    c.v+=(c.v<max?acc:-500)*dt;if(c.v<0)c.v=0;
+    c.a+=steer*2.7*dt*Math.min(1,c.v/160);
+    c.x+=Math.cos(c.a)*c.v*dt;c.y+=Math.sin(c.a)*c.v*dt;
+    if(ni<20&&c.i>N-30)c.lap++;else if(ni>N-30&&c.i<20)c.lap--;
+    c.i=ni;
+    if(c.lap>LAPS&&!c.done){c.done=time;if(c.me)finish()}
+    if(PADS.some(p=>Math.abs(ni-p)<3)&&!off)c.turbo=Math.max(c.turbo,.9);
+    for(const b of balls)if(b.t<=0&&Math.hypot(b.x-c.x,b.y-c.y)<34){b.t=5;c.turbo=2.5;if(c.me)for(let k=0;k<12;k++)parts.push({x:b.x,y:b.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,t:0})}
+    if(c.turbo>0&&Math.random()<.5)parts.push({x:c.x-Math.cos(c.a)*20,y:c.y-Math.sin(c.a)*20,vx:0,vy:0,t:0,f:1});
+  }
+  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){const a=cars[i],b=cars[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<34&&d>0){const o=(34-d)/2;a.x-=dx/d*o;a.y-=dy/d*o;b.x+=dx/d*o;b.y+=dy/d*o}}
+  balls.forEach(b=>b.t-=dt);
+  const me=cars[0],r=rankList().indexOf(me)+1;
+  $('lap').textContent=`Tour ${Math.max(1,Math.min(LAPS,me.lap))}/${LAPS}`;$('pos').textContent=ord(r);$('tm').textContent=time.toFixed(1).replace('.',',')+' s';
+}
+function finish(){
+  state='end';SAVE.clear();const rk=rankList(),me=cars[0],r=rk.indexOf(me)+1;try{NWF.submit(Math.round(time*10)/10)}catch(e){}
+  if(!best||time<best){best=time;try{localStorage.setItem('nahil-course',best)}catch(e){}}
+  $('ot').textContent=r===1?'Tu as gagné ! 🏆':r===2?'2e place, bravo !':'Course finie !';
+  $('op').textContent=`Ton temps : ${time.toFixed(1).replace('.',',')} s · Record : ${best.toFixed(1).replace('.',',')} s`;
+  $('rank').innerHTML=rk.map(c=>`<li>${c.n}</li>`).join('');$('go').textContent='Rejouer';
+  setTimeout(()=>{$('over').style.display='flex';$('go').focus()},900);
+}
+/* ---------- Rendu réaliste ---------- */
+const mkPat=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return cx.createPattern(c,'repeat')};
+const ASPH=mkPat(160,160,(g,w,h)=>{g.fillStyle='#4b4a5e';g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){const v=55+Math.random()*60|0;g.fillStyle=`rgba(${v},${v},${v+12},${.25+Math.random()*.35})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}
+  for(let i=0;i<5;i++){g.strokeStyle='rgba(20,18,35,.25)';g.lineWidth=1;g.beginPath();let x=Math.random()*w,y=Math.random()*h;g.moveTo(x,y);for(let k=0;k<5;k++){x+=(Math.random()-.5)*30;y+=(Math.random()-.5)*30;g.lineTo(x,y)}g.stroke()}});
+const CLOUDT=mkPat(200,200,(g,w,h)=>{g.fillStyle='#f4f1ff';g.fillRect(0,0,w,h);for(let i=0;i<90;i++){const x=Math.random()*w,y=Math.random()*h,r=8+Math.random()*22,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(200,190,245,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}});
+let skids=[],camX=null,camY=null,camZ=1;
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return`rgb(${f(r)},${f(g)},${f(b)})`}
+function kart(c){
+  c.wh=(c.wh||0)+c.v*.0012;
+  cx.save();cx.translate(c.x,c.y);
+  // ombre douce
+  cx.save();cx.translate(7,9);cx.rotate(c.a);cx.filter='blur(5px)';cx.fillStyle='rgba(20,10,60,.45)';cx.beginPath();cx.roundRect(-24,-16,48,32,12);cx.fill();cx.restore();
+  cx.rotate(c.a);
+  // flammes turbo
+  if(c.turbo>0){const L=26+Math.random()*16,g=cx.createLinearGradient(-22,0,-22-L,0);g.addColorStop(0,'#fff8c4');g.addColorStop(.35,'#ffa94d');g.addColorStop(1,'rgba(255,80,0,0)');cx.fillStyle=g;
+    [-6,6].forEach(o=>{cx.beginPath();cx.moveTo(-21,o-4);cx.quadraticCurveTo(-22-L,o,-21,o+4);cx.fill()})}
+  // roues avec pneus qui tournent
+  [[-15,-16],[9,-16],[-15,10],[9,10]].forEach(([a,b],k)=>{cx.fillStyle='#16161d';cx.beginPath();cx.roundRect(a-1,b,13,7,2.5);cx.fill();
+    cx.fillStyle='#3a3a48';for(let s=0;s<4;s++){const xx=a+((s*3.5+c.wh*7)%13)-1;if(xx<a+11)cx.fillRect(xx,b+1,1.4,5)}
+    cx.fillStyle='#ffffff22';cx.fillRect(a,b+.5,11,1.4)});
+  // carrosserie avec relief
+  const bg=cx.createLinearGradient(0,-13,0,13);bg.addColorStop(0,shade(c.c,.45));bg.addColorStop(.45,c.c);bg.addColorStop(1,shade(c.c,-.45));
+  cx.fillStyle=bg;cx.beginPath();cx.moveTo(-20,-10);cx.quadraticCurveTo(-21,-13,-14,-13);cx.lineTo(12,-11);cx.quadraticCurveTo(23,-8,24,0);cx.quadraticCurveTo(23,8,12,11);cx.lineTo(-14,13);cx.quadraticCurveTo(-21,13,-20,10);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=1.5;cx.stroke();
+  // bande de course + reflet
+  cx.fillStyle='rgba(255,255,255,.55)';cx.fillRect(-18,-2.5,40,5);
+  const hl=cx.createLinearGradient(-10,-12,8,4);hl.addColorStop(0,'rgba(255,255,255,.55)');hl.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=hl;cx.beginPath();cx.ellipse(4,-6,14,4,-.1,0,7);cx.fill();
+  // aileron + pare-chocs
+  cx.fillStyle='#22222c';cx.fillRect(-24,-12,4,24);cx.fillStyle='#ffd43b';cx.fillRect(21,-7,4,14);
+  // phares
+  cx.fillStyle='#fff9db';cx.beginPath();cx.arc(22,-6,2,0,7);cx.arc(22,6,2,0,7);cx.fill();
+  cx.rotate(-c.a);
+  // pilote
+  if(c.me){const hg=cx.createRadialGradient(-3,-11,2,0,-6,12);hg.addColorStop(0,'#ffe8cc');hg.addColorStop(1,'#f0b080');cx.fillStyle=hg;cx.beginPath();cx.arc(0,-6,10,0,7);cx.fill();
+    const hair=cx.createLinearGradient(0,-24,0,-6);hair.addColorStop(0,'#4dabf7');hair.addColorStop(1,'#1864ab');cx.fillStyle=hair;cx.beginPath();cx.moveTo(-11,-7);[[-10,-21],[-4,-13],[0,-24],[4,-13],[10,-21],[12,-6]].forEach(([a,b])=>cx.lineTo(a,b));cx.closePath();cx.fill();cx.fillStyle='#e03131';cx.fillRect(-10,-12,20,4)}
+  else{const hg=cx.createRadialGradient(-4,-12,2,0,-8,12);hg.addColorStop(0,shade(c.c,.6));hg.addColorStop(1,shade(c.c,-.3));cx.fillStyle=hg;cx.beginPath();cx.arc(0,-8,11,0,7);cx.fill();cx.strokeStyle='#0005';cx.stroke()}
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(-4,-7,3,0,7);cx.arc(4,-7,3,0,7);cx.fill();cx.fillStyle='#222';cx.beginPath();cx.arc(-3,-6,1.6,0,7);cx.arc(5,-6,1.6,0,7);cx.fill();
+  cx.restore();
+  cx.font='700 13px "Baloo 2",sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(30,20,80,.7)';cx.strokeText(c.n,c.x,c.y-34);cx.fillStyle='#fff';cx.fillText(c.n,c.x,c.y-34)}
+function path(){cx.beginPath();TR.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath()}
+function cloud(x,y,r){const g=cx.createRadialGradient(x-r*.3,y-r*.4,r*.1,x,y,r*1.6);g.addColorStop(0,'#ffffff');g.addColorStop(.7,'#e9e4ff');g.addColorStop(1,'#c5b8f5');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.arc(x+r*.8,y+r*.2,r*.7,0,7);cx.arc(x-r*.8,y+r*.25,r*.6,0,7);cx.fill()}
+function render(t){
+  const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  const sky=cx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#4c6ef5');sky.addColorStop(1,'#9775fa');cx.fillStyle=sky;cx.fillRect(0,0,w,h);
+  const me=cars?cars[0]:{x:300,y:250,a:0,v:0},s0=Math.min(w,h)/620;
+  // caméra douce qui recule avec la vitesse
+  const tx=me.x+Math.cos(me.a)*60,ty=me.y+Math.sin(me.a)*60;if(camX===null){camX=tx;camY=ty}
+  camX+=(tx-camX)*.12;camY+=(ty-camY)*.12;camZ+=((1-Math.min(.18,(me.v||0)/3600))-camZ)*.05;const s=s0*camZ;
+  cx.save();cx.translate(w/2,h/2);cx.scale(s,s);cx.translate(-camX,-camY);
+  // nuages lointains (parallaxe)
+  cx.globalAlpha=.55;CLOUDS.forEach(([x,y,r],i)=>{if(i%2)cloud(x+camX*.25,y+camY*.25,r*.8)});cx.globalAlpha=1;
+  // l'île de nuage sous la piste, qui flotte (ombre portée)
+  cx.lineJoin='round';cx.lineCap='round';
+  cx.save();cx.shadowColor='rgba(40,20,110,.45)';cx.shadowBlur=40*s;cx.shadowOffsetY=34*s;path();cx.strokeStyle='#e7e1ff';cx.lineWidth=RW+80;cx.stroke();cx.restore();
+  path();cx.strokeStyle=CLOUDT;cx.lineWidth=RW+70;cx.stroke();
+  CLOUDS.forEach(([x,y,r],i)=>{if(!(i%2))cloud(x,y,r)});
+  // vibreurs rouge et blanc
+  path();cx.strokeStyle='#f8f9fa';cx.lineWidth=RW+18;cx.stroke();
+  cx.lineCap='butt';path();cx.strokeStyle='#e03131';cx.setLineDash([22,22]);cx.stroke();cx.setLineDash([]);
+  // bitume texturé + bords sombres
+  path();cx.strokeStyle='#2c2b3a';cx.lineWidth=RW+2;cx.stroke();
+  path();cx.strokeStyle=ASPH;cx.lineWidth=RW-4;cx.stroke();
+  path();cx.strokeStyle='rgba(255,255,255,.07)';cx.lineWidth=RW*.45;cx.stroke();
+  path();cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=4;cx.setLineDash([30,30]);cx.stroke();cx.setLineDash([]);
+  // traces de pneus
+  cx.lineCap='round';skids.forEach(k=>{cx.strokeStyle=`rgba(15,12,25,${.28*k.a})`;cx.lineWidth=5;cx.beginPath();cx.moveTo(k.x1,k.y1);cx.lineTo(k.x2,k.y2);cx.stroke()});
+  // ligne d'arrivée
+  {const p=TR[0],q=TR[1],a=Math.atan2(q[1]-p[1],q[0]-p[0]);cx.save();cx.translate(p[0],p[1]);cx.rotate(a);for(let i=0;i<10;i++)for(let j=0;j<2;j++){cx.fillStyle=(i+j)%2?'#fff':'#222';cx.fillRect(j*12-12,-RW/2+i*RW/10,12,RW/10)}cx.restore()}
+  PADS.forEach(pi=>{const p=TR[pi],q=TR[pi+1],a=Math.atan2(q[1]-p[1],q[0]-p[0]);cx.save();cx.translate(p[0],p[1]);cx.rotate(a);
+    cx.shadowColor='#ffd43b';cx.shadowBlur=14+Math.sin(t/120)*8;cx.fillStyle=Math.floor(t/150)%2?'#ffd43b':'#ffe066';
+    [-24,0,24].forEach(o=>{cx.beginPath();cx.moveTo(o-10,-26);cx.lineTo(o+14,0);cx.lineTo(o-10,26);cx.lineTo(o-2,0);cx.fill()});cx.restore()});
+  if(balls)balls.forEach(b=>{if(b.t>0)return;const by=b.y+Math.sin(t/200)*3;cx.fillStyle='rgba(20,10,60,.3)';cx.beginPath();cx.ellipse(b.x+5,b.y+14,13,5,0,0,7);cx.fill();
+    cx.save();cx.shadowColor='#74c0fc';cx.shadowBlur=18;const g=cx.createRadialGradient(b.x-5,by-5,1,b.x,by,16);g.addColorStop(0,'#fff');g.addColorStop(.4,'#74c0fc');g.addColorStop(1,'#1c7ed6');cx.fillStyle=g;cx.beginPath();cx.arc(b.x,by,16,0,7);cx.fill();cx.restore()});
+  parts.forEach(p=>{cx.globalAlpha=Math.max(0,1-p.t*2);if(p.f){const r=6+p.t*30;const g=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);g.addColorStop(0,'rgba(255,190,90,.9)');g.addColorStop(1,'rgba(230,220,255,0)');cx.fillStyle=g;cx.beginPath();cx.arc(p.x,p.y,r,0,7);cx.fill()}else{cx.fillStyle='#ffd43b';cx.beginPath();cx.arc(p.x,p.y,5,0,7);cx.fill()}cx.globalAlpha=1});
+  if(cars){cars.forEach(c=>{const da=c.pa===undefined?0:Math.atan2(Math.sin(c.a-c.pa),Math.cos(c.a-c.pa));c.pa=c.a;
+      if(Math.abs(da)>.028&&c.v>260){for(const sd of[-1,1]){const rx=c.x-Math.cos(c.a)*12-Math.sin(c.a)*13*sd,ry=c.y-Math.sin(c.a)*12+Math.cos(c.a)*13*sd;const k=sd<0?'l':'r';if(c['s'+k])skids.push({x1:c['s'+k][0],y1:c['s'+k][1],x2:rx,y2:ry,a:1});c['s'+k]=[rx,ry]}}else{c.sl=c.sr=null}});
+    if(skids.length>500)skids.splice(0,skids.length-500);skids.forEach(k=>k.a*=.998);
+    cars.slice().reverse().forEach(kart)}
+  cx.restore();
+  // vignette
+  const vg=cx.createRadialGradient(w/2,h/2,Math.min(w,h)*.35,w/2,h/2,Math.max(w,h)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(20,10,60,.35)');cx.fillStyle=vg;cx.fillRect(0,0,w,h);
+  // mini-carte
+  const mw=Math.min(150,w*.3),k=mw/2100,mx=w-mw-10,my=10;cx.fillStyle='#0004';cx.beginPath();cx.roundRect(mx-6,my-6,mw+12,1500*k+12,10);cx.fill();
+  cx.save();cx.translate(mx,my);cx.scale(k,k);path();cx.strokeStyle='#fff';cx.lineWidth=40;cx.stroke();if(cars)cars.forEach(c=>{cx.fillStyle=c.c;cx.beginPath();cx.arc(c.x,c.y,c.me?55:40,0,7);cx.fill()});cx.restore();
+}
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.033,(t-last)/1000);last=t;
+  if(state==='count'){cd-=dt;$('big').textContent=cd>3?'':cd>0?Math.ceil(cd):'GO !';if(cd<=0){state='race';setTimeout(()=>{if(state!=='count')$('big').textContent=''},700)}}
+  if(state==='race'||state==='end'){if(state==='race')time+=dt;update(dt)}
+  parts=parts.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.t<.5});
+  render(t);requestAnimationFrame(loop);
+}
+addEventListener('keydown',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
+[['bl',v=>tl=v],['br',v=>tr=v],['bb',v=>tb=v]].forEach(([id,f])=>{const b=$(id);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();f(1);b.classList.add('on');b.setPointerCapture(e.pointerId)});
+  ['pointerup','pointercancel'].forEach(n=>b.addEventListener(n,()=>{f(0);b.classList.remove('on')}))});
+$('go').onclick=()=>{SAVE.clear();$('cont').style.display='none';start()};
+const keep=()=>{if(state==='race')SAVE.set({cars,balls,time})};
+setInterval(keep,2000);addEventListener('pagehide',keep);document.addEventListener('visibilitychange',()=>{if(document.hidden)keep()});
+function showCont(){if(state!=='menu')return;const d=SAVE.get();$('cont').style.display=d?'':'none';$('go').textContent=d?'Nouvelle course':'Démarrer !';
+  if(d){const me=d.cars[0];$('cont').textContent='Continuer ma course (tour '+Math.max(1,Math.min(LAPS,me.lap))+'/'+LAPS+')'}}
+$('cont').onclick=()=>{const d=SAVE.get();if(!d)return;start();cars=d.cars;balls=d.balls;time=d.time;$('cont').style.display='none'};
+SAVE.onFound(showCont);showCont();
+requestAnimationFrame(loop);
+}
+</script>
+<script>window.NWF_CFG={game:'course',pill:'right:auto;left:8px',lower:true,fmt:v=>v.toFixed(1).replace('.',',')+' s'}</script>
+<script>
+/* Nahil World : profils famille (prénom seul) + classement famille.
+   Données : base de l'artefact, collection "famille" (lecture/écriture réservées au propriétaire et aux éditeurs).
+   Sans base (pas connecté) : sauvegarde sur cet appareil seulement. */
+(function(){
+  const CFG = window.NWF_CFG || {};
+  const GAME = CFG.game || 'jeu';
+  const LOWER = !!CFG.lower;            // true = plus petit c'est mieux (temps)
+  const FMT = CFG.fmt || (v => String(v));
+  const BOARDS = CFG.boards || {main: ''};
+  const LS_ME = 'nwf-joueur', LS_DATA = 'nwf-data-' + GAME;
+  const $ = s => document.getElementById(s);
+
+  /* ---------- prénoms ---------- */
+  function cleanName(s){
+    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
+    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+  }
+  function keyOf(name){
+    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+  }
+  const better = (a, b) => b == null || (LOWER ? a < b : a > b);
+
+  /* ---------- stockage ---------- */
+  let db = null, mode = 'wait';
+  const ready = new Promise(res => {
+    let done = false;
+    const fin = d => { if (done) return; done = true; db = d || null; mode = db ? 'db' : 'local'; res(); };
+    setTimeout(() => fin(null), 10000);
+    const t0 = Date.now();
+    (function tryUse(){
+      if (window.claude && typeof window.claude.use === 'function'){
+        Promise.resolve(window.claude.use('db')).then(fin, () => fin(null));
+      } else if (Date.now() - t0 < 3000) setTimeout(tryUse, 150);
+      else fin(null);
+    })();
+  });
+  function localAll(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || '{}') || {}; } catch(e){ return {}; } }
+  function localPut(o){ try { localStorage.setItem(LS_DATA, JSON.stringify(o)); } catch(e){} }
+
+  // lit tous les scores : [{prenom, board, best}]
+  async function loadAll(){
+    await ready;
+    if (mode === 'db'){
+      try {
+        const q = await db.collection('famille').where('game', '==', GAME).get();
+        return q.docs.map(d => d.data()).filter(r => r && typeof r.best === 'number' && r.prenom);
+      } catch(e){ console.warn('classement famille illisible', e); return null; }
+    }
+    return Object.values(localAll());
+  }
+  async function loadPlayers(){
+    await ready;
+    const set = new Map();
+    if (mode === 'db'){
+      try { (await db.collection('joueurs').get()).docs.forEach(d => { const p = d.data(); if (p && p.prenom) set.set(keyOf(p.prenom), cleanName(p.prenom)); }); }
+      catch(e){}
+    }
+    const all = await loadAll(); (all || []).forEach(r => set.set(keyOf(r.prenom), cleanName(r.prenom)));
+    try { JSON.parse(localStorage.getItem('nwf-joueurs') || '[]').forEach(p => set.set(keyOf(p), cleanName(p))); } catch(e){}
+    return [...set.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function addPlayer(name){
+    try { const l = JSON.parse(localStorage.getItem('nwf-joueurs') || '[]'); if (!l.includes(name)){ l.push(name); localStorage.setItem('nwf-joueurs', JSON.stringify(l)); } } catch(e){}
+    await ready;
+    if (mode === 'db'){
+      try { const ref = db.collection('joueurs').doc(keyOf(name)); const s = await ref.get(); if (!s.exists) await ref.set({prenom: name}); } catch(e){}
+    }
+  }
+  // enregistre un score pour un prénom ; renvoie {record, ancien}
+  async function save(name, score, board){
+    const id = GAME + '__' + board + '__' + keyOf(name);
+    await ready;
+    if (mode === 'db'){
+      const ref = db.collection('famille').doc(id);
+      let prev = null;
+      try { const s = await ref.get(); if (s.exists) prev = s.data().best; } catch(e){}
+      if (!better(score, prev)) return {record: false, ancien: prev};
+      try { await ref.set({game: GAME, board, prenom: name, best: score, at: Date.now()}); }
+      catch(e){ console.warn('score non sauvegardé', e); }
+      return {record: true, ancien: prev};
+    }
+    const all = localAll(), prev = all[id] ? all[id].best : null;
+    if (!better(score, prev)) return {record: false, ancien: prev};
+    all[id] = {game: GAME, board, prenom: name, best: score, at: Date.now()}; localPut(all);
+    return {record: true, ancien: prev};
+  }
+
+  /* ---------- interface ---------- */
+  const css = `
+#nwf-pill{position:fixed;top:50px;right:8px;z-index:9999;opacity:.92;font:700 13px/1 system-ui,sans-serif;background:rgba(20,16,60,.85);color:#fff;border:2px solid #ffd84a;border-radius:999px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nwf-pill:focus-visible{outline:3px solid #fff}
+#nwf-bg{position:fixed;inset:0;z-index:10000;background:rgba(10,8,40,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#nwf-bg[hidden]{display:none}
+#nwf-box{background:#fff;color:#22205a;border-radius:18px;max-width:380px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:16px/1.35 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#nwf-box h2{margin:0 0 8px;font-size:20px}
+#nwf-box h3{margin:16px 0 6px;font-size:17px}
+#nwf-box .nwf-chips{display:flex;flex-wrap:wrap;gap:8px}
+#nwf-box button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:#ece9ff;color:#22205a}
+#nwf-box button.on{background:#5b4bff;color:#fff}
+#nwf-box .go{background:#ffd84a}
+#nwf-box input{font:inherit;padding:9px 10px;border:2px solid #c9c3ff;border-radius:12px;width:10em}
+#nwf-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nwf-box .small{font-size:13px;color:#5a5890;margin:6px 0 0}
+#nwf-box .err{color:#c0262d;font-size:14px;min-height:1em;margin:4px 0 0}
+#nwf-box ol{margin:0;padding-left:26px}
+#nwf-box li{padding:3px 0}
+#nwf-box li span{float:right;font-weight:700}
+#nwf-box li.none{list-style:none;margin-left:-26px}
+#nwf-box li.me{color:#5b4bff;font-weight:700}
+#nwf-box .close{float:right;background:none;font-size:22px;padding:0 4px}
+#nwf-toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:10001;background:#ffd84a;color:#22205a;font:700 16px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+#nwf-toast[hidden]{display:none}`;
+  let me = '', pending = null, lastBoard = Object.keys(BOARDS)[0];
+  try { me = cleanName(localStorage.getItem(LS_ME)); } catch(e){}
+  // Prénom envoyé par le menu Nahil World dans le lien (#j + 4 chiffres hexa par lettre) ; sinon, dernier joueur gardé dans la base.
+  const noteJoueur = () => ready.then(() => { if (mode === 'db' && me) return db.collection('joueurs').doc('dernier_joueur').set({dernier: me}); }).catch(() => {});
+  function devient(n){
+    me = n; try { localStorage.setItem(LS_ME, me); } catch(e){}
+    if ($('nwf-pill')) renderPill();
+    if (pending){ const p = pending; pending = null; record(p.score, p.board); }
+  }
+  function duMenu(){
+    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    devient(n); addPlayer(n); noteJoueur();
+  }
+  duMenu(); addEventListener('hashchange', duMenu);
+  ready.then(async () => {
+    if (me || mode !== 'db') return;
+    const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
+    if (n && !me) devient(n);
+  }).catch(() => {});
+
+  function build(){
+    const st = document.createElement('style'); st.textContent = css + (CFG.pill ? '#nwf-pill{' + CFG.pill + '}' : ''); document.head.append(st);
+    const pill = document.createElement('button'); pill.id = 'nwf-pill'; pill.type = 'button';
+    pill.setAttribute('aria-label', 'Choisir le joueur et voir le classement de la famille');
+    const bg = document.createElement('div'); bg.id = 'nwf-bg'; bg.hidden = true;
+    bg.innerHTML = `<div id="nwf-box" role="dialog" aria-modal="true" aria-labelledby="nwf-t">
+      <button class="close" type="button" id="nwf-x" aria-label="Fermer">✕</button>
+      <h2 id="nwf-t">👤 Qui joue ?</h2>
+      <p class="small" id="nwf-pend" hidden></p>
+      <div class="nwf-chips" id="nwf-chips"></div>
+      <h3>Nouveau joueur</h3>
+      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <p class="small">Juste ton prénom, pas de nom de famille.</p>
+      <p class="err" id="nwf-err"></p>
+      <h3>🏆 Classement de la famille</h3>
+      <div class="nwf-chips" id="nwf-boards"></div>
+      <ol id="nwf-list"></ol>
+      <p class="small" id="nwf-mode"></p>
+    </div>`;
+    const toast = document.createElement('div'); toast.id = 'nwf-toast'; toast.hidden = true;
+    document.body.append(pill, bg, toast);
+    pill.onclick = open;
+    $('nwf-x').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    bg.addEventListener('keyup', e => e.stopPropagation());
+    $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
+    $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
+    renderPill();
+  }
+  function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
+  let toastT;
+  function showToast(t){ const el = $('nwf-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+  async function open(){
+    $('nwf-bg').hidden = false; $('nwf-err').textContent = '';
+    const p = $('nwf-pend');
+    if (pending){ p.hidden = false; p.textContent = 'Qui a fait ce score de ' + FMT(pending.score) + ' ? Choisis ton prénom pour le garder.'; }
+    else p.hidden = true;
+    await refresh();
+    (me ? $('nwf-pill') : $('nwf-in')) && (me ? null : $('nwf-in').focus());
+  }
+  function close(){
+    $('nwf-bg').hidden = true;
+    if (pending && !me) showToast('Score pas gardé : choisis ton prénom la prochaine fois');
+    pending = null;
+  }
+  async function choose(raw, isNew){
+    const n = cleanName(raw);
+    if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
+    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
+    me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
+    $('nwf-in').value = ''; $('nwf-err').textContent = '';
+    renderPill();
+    await addPlayer(me);
+    if (pending){ const p = pending; pending = null; await record(p.score, p.board); }
+    await refresh();
+    showToast('C\'est parti, ' + me + ' !');
+  }
+  async function refresh(){
+    const players = await loadPlayers();
+    const chips = $('nwf-chips'); chips.textContent = '';
+    if (!players.length){ const s = document.createElement('p'); s.className = 'small'; s.textContent = 'Personne pour l\'instant. Écris ton prénom en dessous !'; chips.append(s); }
+    players.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (keyOf(n) === keyOf(me)) b.className = 'on'; b.onclick = () => choose(n, false); chips.append(b); });
+    const bb = $('nwf-boards'); bb.textContent = '';
+    const keys = Object.keys(BOARDS);
+    if (keys.length > 1) keys.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = BOARDS[k]; if (k === lastBoard) b.className = 'on'; b.onclick = () => { lastBoard = k; refresh(); }; bb.append(b); });
+    const all = await loadAll(), ol = $('nwf-list'); ol.textContent = '';
+    if (all === null){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Classement pas joignable pour l\'instant.'; ol.append(li); }
+    else {
+      const rows = all.filter(r => (r.board || 'main') === lastBoard).sort((a, b) => LOWER ? a.best - b.best : b.best - a.best);
+      if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+      rows.forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+        li.textContent = (i === 0 ? '👑 ' : '') + cleanName(r.prenom); sp.textContent = FMT(r.best); li.append(sp);
+        if (keyOf(r.prenom) === keyOf(me)) li.className = 'me'; ol.append(li); });
+    }
+    $('nwf-mode').textContent = mode === 'db' ? 'Classement visible seulement par la famille.' : 'Scores gardés sur cet appareil seulement.';
+  }
+  async function record(score, board){
+    const r = await save(me, score, board);
+    if (r.record){
+      const all = (await loadAll()) || [];
+      const rows = all.filter(x => (x.board || 'main') === board);
+      const top = rows.every(x => keyOf(x.prenom) === keyOf(me) || !better(x.best, score) );
+      showToast(top && rows.length > 1 ? '👑 Record de la famille pour ' + me + ' !' : '🏆 Nouveau record pour ' + me + ' !');
+    }
+    return r;
+  }
+
+  window.NWF = {
+    // à appeler à la fin d'une partie
+    submit(score, board){
+      board = board || Object.keys(BOARDS)[0];
+      if (typeof score !== 'number' || !isFinite(score) || (!LOWER && score <= 0)) return Promise.resolve(null);
+      lastBoard = board;
+      if (!me){ if (!pending || pending.board !== board || better(score, pending.score)) pending = {score, board}; return Promise.resolve(null); }
+      return record(score, board);
+    },
+    get player(){ return me; },
+    _test: {cleanName, keyOf, loadAll, ready: () => ready, mode: () => mode}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+
+</script>
+</body>
+</html>

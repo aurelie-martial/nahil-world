@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saute-Nuages</title>
+<meta name="claude:search" content="Un jeu de saut vers le haut de Nahil World, dans le genre des jeux où l'on rebondit de plateforme en plateforme. Le héros aux cheveux bleus saute tout seul de nuage en nuage, on le pousse à gauche ou à droite pour monter le plus haut possible. Nuages qui bougent, nuages qui cassent, boules de cristal qui font un super saut et petits Grognons volants à éviter.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: énergique, on veut battre son record, mots simples.
+IDEA: un ciel sans fin rempli de nuages-trampolines.
+PICTURE: le ciel lui-même, avec le héros qui rebondit.
+COLOUR and TYPE: ciel bleu vers violet puis nuit étoilée en hauteur, nuages blancs, or, Baloo 2.
+LAYOUT: score en haut, ciel au centre, gros boutons gauche/droite en bas sur téléphone.
+*/
+:root{color-scheme:light dark;--gold:#ffd43b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:#fff;font:16px/1.35 "Baloo 2",system-ui,sans-serif;background:linear-gradient(180deg,#3b5bdb,#7b4fd6);overflow:hidden;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px 4px}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}h1 b{color:var(--gold)}
+.info{font-weight:700;font-size:17px;text-align:right}
+.game{position:relative;flex:1;width:100%;display:flex;justify-content:center;align-items:center;min-height:0;padding:0 8px}
+canvas{display:block;border-radius:18px;box-shadow:0 6px 0 #0003;touch-action:none}
+.help{font-size:14px;opacity:.9;padding:4px 10px 8px;text-align:center}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:#2b1d6bcc;padding:20px}
+.over h2{margin:0;font-size:38px;line-height:1.05;color:var(--gold)}
+.over p{margin:0;font-size:18px;max-width:320px}
+.btn{font:700 20px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:10px 26px;min-height:48px;background:var(--gold);color:#5a3b00;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>Saute-<b>Nuages</b></h1><div class="info"><span id="sc">0 m</span> · record <span id="best">0 m</span></div></header>
+<div class="game" id="box"><canvas id="cv" width="400" height="640" aria-label="Le ciel du jeu"></canvas>
+<div class="over" id="over"><h2 id="ot">Saute-Nuages</h2><p id="op">Le héros saute tout seul ! Pousse-le à gauche ou à droite pour monter de nuage en nuage. Les boules de cristal font un super saut !</p><button class="btn" id="cont" style="display:none">Continuer</button><button class="btn" id="go">Jouer !</button></div></div>
+<div class="help">Clavier : ← → ou Q D · Tactile : touche la gauche ou la droite de l'écran</div>
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+{
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const W=400,H=640,G=1500,JUMP=-760,SPRING=-1350;
+const SAVE=NWP('saute');
+let P,plats,coins,mobs,cam=0,height=0,stars=0,state='menu',keys={},touchDir=0,parts=[];
+let best=0;try{best=+localStorage.getItem('nahil-saute')||0}catch(e){}
+$('best').textContent=best+' m';
+function fit(){const b=$('box').getBoundingClientRect();const s=Math.min((b.width-16)/W,b.height/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';$('over').style.width=W*s+'px';$('over').style.left='50%';$('over').style.transform='translateX(-50%)';$('over').style.borderRadius='18px'}
+addEventListener('resize',fit);
+function start(){
+  P={x:W/2,y:H-120,vx:0,vy:JUMP,face:1};plats=[];coins=[];mobs=[];parts=[];cam=0;height=0;stars=0;
+  plats.push({x:W/2-50,y:H-60,w:100,t:'n'});let y=H-60;
+  while(y>-H){y-=gap(0);addPlat(y)}
+  state='play';$('over').style.display='none';
+}
+const gap=h=>70+Math.min(70,h/60)+Math.random()*30;
+function addPlat(y){
+  const h=-y/10,r=Math.random();let t='n';
+  if(h>150&&r<.18)t='m';else if(h>300&&r<.3)t='f';
+  const w=t==='f'?70:Math.max(60,90-h/80);
+  const p={x:Math.random()*(W-w),y,w,t,vx:t==='m'?(60+Math.random()*60)*(Math.random()<.5?-1:1):0};
+  if(t!=='f'&&Math.random()<.08)p.spring=1;
+  plats.push(p);
+  if(t==='f'){const y2=y-gap(h)/2;plats.push({x:Math.random()*(W-80),y:y2,w:80,t:'n'})}
+  if(Math.random()<.35)coins.push({x:p.x+p.w/2+(Math.random()-.5)*80,y:y-50-Math.random()*40});
+  if(h>500&&Math.random()<Math.min(.12,h/12000))mobs.push({x:Math.random()*(W-40)+20,y:y-70,vx:50,ph:Math.random()*6});
+  return y;
+}
+function topY(){return Math.min(...plats.map(p=>p.y))}
+/* Personnage humain réaliste (pieds en 0,0 ; ~100 px de haut) */
+function HUMAN(c,o){const w=o.walk||0,sw=Math.sin(w)*(o.moving===false?0:1),sk=o.skin||'#f1c27d',skD=o.skinD||'#c98e5a';
+ const grad=(x0,y0,x1,y1,a,b)=>{const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+ const dk=(hex,k)=>{const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return`rgb(${f(r)},${f(g)},${f(b)})`};
+ const pants=o.pants||'#2f3e6e',shirt=o.shirt||'#e03131',shoe=o.shoes||'#222';
+ // cheveux longs derrière
+ if(o.hair==='long'){c.fillStyle=dk(o.hc,-.15);c.beginPath();c.ellipse(0,-84,12,20,0,0,7);c.fill()}
+ // jambes
+ [[-1,sw],[1,-sw]].forEach(([s,p])=>{const hx=s*5,ax=s*5.5+p*5,ay=-4-Math.max(0,p)*3;
+  c.strokeStyle=grad(-8,-40,8,-4,dk(pants,.15),dk(pants,-.25));c.lineCap='round';c.lineWidth=7.5;c.beginPath();c.moveTo(hx,-40);c.quadraticCurveTo(hx+p*2,-22,ax,ay);c.stroke();
+  c.fillStyle=shoe;c.beginPath();c.ellipse(ax+1,ay+1,6,3.6,0,0,7);c.fill();c.fillStyle='rgba(255,255,255,.35)';c.fillRect(ax-4,ay-1,8,1.4)});
+ // bras arrière
+ const arm=(s,p,front)=>{const sx=s*11,sy=-68,ex=s*13+p*3,ey=-52,hx2=s*12+p*7,hy=-37;c.lineCap='round';
+  c.strokeStyle=front?shirt:dk(shirt,-.25);c.lineWidth=6.5;c.beginPath();c.moveTo(sx,sy);c.lineTo(ex,ey);c.stroke();
+  c.strokeStyle=front?sk:skD;c.lineWidth=5;c.beginPath();c.moveTo(ex,ey);c.lineTo(hx2,hy);c.stroke();
+  c.fillStyle=front?sk:skD;c.beginPath();c.arc(hx2,hy+1,3.2,0,7);c.fill();return[hx2,hy]};
+ arm(-1,-sw,false);
+ // corps
+ c.fillStyle=grad(-12,-72,12,-38,dk(shirt,.25),dk(shirt,-.3));c.beginPath();c.moveTo(-11,-71);c.quadraticCurveTo(0,-74,11,-71);c.quadraticCurveTo(14,-70,13,-62);c.lineTo(10,-38);c.quadraticCurveTo(0,-36,-10,-38);c.lineTo(-13,-62);c.quadraticCurveTo(-14,-70,-11,-71);c.fill();
+ c.fillStyle=grad(0,-40,0,-36,dk(pants,.1),pants);c.fillRect(-10,-41,20,5);c.fillStyle='#3b2a1a';c.fillRect(-10,-42,20,2);
+ c.strokeStyle='rgba(0,0,0,.15)';c.lineWidth=1;c.beginPath();c.moveTo(-4,-60);c.quadraticCurveTo(-2,-50,-5,-42);c.moveTo(5,-58);c.quadraticCurveTo(6,-50,4,-43);c.stroke();
+ if(o.apron){c.fillStyle='#f8f9fa';c.beginPath();c.moveTo(-7,-62);c.lineTo(7,-62);c.lineTo(9,-34);c.lineTo(-9,-34);c.closePath();c.fill();c.strokeStyle='#dee2e6';c.stroke()}
+ if(o.logo){c.fillStyle=o.logo;c.beginPath();c.arc(0,-56,3.2,0,7);c.fill()}
+ // cou + col
+ c.fillStyle=skD;c.fillRect(-3.5,-78,7,8);c.fillStyle=dk(shirt,-.35);c.beginPath();c.moveTo(-5,-72);c.lineTo(0,-66);c.lineTo(5,-72);c.closePath();c.fill();
+ const hand=arm(1,sw,true);
+ // tête
+ const hy=-89;c.fillStyle=sk;c.beginPath();c.ellipse(-9.3,hy+1,2.2,3.2,0,0,7);c.ellipse(9.3,hy+1,2.2,3.2,0,0,7);c.fill();
+ const fg=c.createRadialGradient(-3,hy-4,2,0,hy,13);fg.addColorStop(0,dk(sk,.18));fg.addColorStop(.75,sk);fg.addColorStop(1,skD);c.fillStyle=fg;
+ c.beginPath();c.moveTo(-9,hy-4);c.quadraticCurveTo(-9.5,hy+7,-4,hy+10.5);c.quadraticCurveTo(0,hy+12.5,4,hy+10.5);c.quadraticCurveTo(9.5,hy+7,9,hy-4);c.quadraticCurveTo(8,hy-13,0,hy-13);c.quadraticCurveTo(-8,hy-13,-9,hy-4);c.fill();
+ // yeux
+ [-3.8,3.8].forEach(ex=>{c.fillStyle='#fff';c.beginPath();c.ellipse(ex,hy-.5,2.4,1.5,0,0,7);c.fill();c.fillStyle=o.eye||'#5b3a1e';c.beginPath();c.arc(ex+.3,hy-.4,1.25,0,7);c.fill();c.fillStyle='#111';c.beginPath();c.arc(ex+.3,hy-.4,.6,0,7);c.fill();c.fillStyle='#fff';c.fillRect(ex+.6,hy-1.2,.6,.6);
+  c.strokeStyle=dk(o.hc||'#3b2a1a',-.2);c.lineWidth=1.1;c.beginPath();c.moveTo(ex-2.4,hy-3.4);c.quadraticCurveTo(ex,hy-4.4,ex+2.4,hy-3.6);c.stroke()});
+ c.strokeStyle=dk(skD,-.1);c.lineWidth=1;c.beginPath();c.moveTo(.3,hy+.5);c.quadraticCurveTo(1.4,hy+3.6,-.6,hy+4);c.stroke();
+ c.fillStyle='rgba(255,120,120,.25)';c.beginPath();c.arc(-5.5,hy+3.5,2,0,7);c.arc(5.5,hy+3.5,2,0,7);c.fill();
+ c.strokeStyle='#a3473f';c.lineWidth=1.3;c.beginPath();c.moveTo(-2.6,hy+6.4);c.quadraticCurveTo(0,hy+8.2,2.6,hy+6.4);c.stroke();
+ // cheveux
+ const hc=o.hc||'#3b2a1a',hg=grad(0,hy-16,0,hy,dk(hc,.25),dk(hc,-.15));c.fillStyle=hg;
+ if(o.hair==='spiky'){c.beginPath();c.moveTo(-10,hy-1);[[-12,hy-10],[-9,hy-9],[-10,hy-17],[-5,hy-12],[-3,hy-21],[1,hy-13],[5,hy-20],[6,hy-12],[11,hy-15],[9,hy-7],[11,hy-1],[8,hy-5],[3,hy-8],[-3,hy-7],[-8,hy-5]].forEach(([a,b])=>c.lineTo(a,b));c.closePath();c.fill()}
+ else if(o.hair==='long'){c.beginPath();c.moveTo(-10,hy+8);c.quadraticCurveTo(-11,hy-14,0,hy-14);c.quadraticCurveTo(11,hy-14,10,hy+8);c.lineTo(8,hy-3);c.quadraticCurveTo(2,hy-9,-4,hy-6);c.lineTo(-8,hy-2);c.closePath();c.fill()}
+ else if(o.hair==='curly'){for(let i=0;i<9;i++){const a=Math.PI+i/8*Math.PI;c.beginPath();c.arc(Math.cos(a)*8.5,hy-3+Math.sin(a)*9,3.6,0,7);c.fill()}}
+ else if(o.hair!=='cap'){c.beginPath();c.moveTo(-9.5,hy-1);c.quadraticCurveTo(-11,hy-14,0,hy-14);c.quadraticCurveTo(11,hy-14,9.5,hy-1);c.quadraticCurveTo(7,hy-8,1,hy-8);c.quadraticCurveTo(-5,hy-9,-9.5,hy-1);c.fill()}
+ if(o.band){c.fillStyle=o.band;c.beginPath();c.moveTo(-9.6,hy-5);c.quadraticCurveTo(0,hy-9,9.6,hy-5);c.lineTo(9.4,hy-2.4);c.quadraticCurveTo(0,hy-6.4,-9.4,hy-2.4);c.closePath();c.fill()}
+ if(o.hair==='cap'||o.chef){c.fillStyle='#fff';c.beginPath();c.arc(0,hy-19,7,0,7);c.arc(-6,hy-16,5.5,0,7);c.arc(6,hy-16,5.5,0,7);c.fill();c.fillStyle='#f1f3f5';c.fillRect(-9,hy-14,18,6);c.strokeStyle='#dee2e6';c.strokeRect(-9,hy-14,18,6)}
+ if(o.glasses){c.fillStyle='#111';c.fillRect(-7,hy-2.2,6,3);c.fillRect(1,hy-2.2,6,3);c.fillRect(-1,hy-1.6,2,1)}
+ return hand}
+function hero(x,y,f){
+  const q=P?P.sq||0:0,st=P?Math.max(-.12,Math.min(.12,-P.vy/6000)):0;
+  cx.save();cx.translate(x,y+32);cx.scale(f*(1+q*.28-st),1-q*.28+st);cx.scale(.8,.8);
+  const air=P&&P.vy<0;HUMAN(cx,Object.assign({walk:air?1.2:0,moving:air},{hair:'spiky',hc:'#1c5fb0',band:'#e03131',shirt:'#e03131',logo:'#ffd43b',skin:'#f1c27d',skinD:'#c98e5a'}));cx.restore();
+}
+function ball(x,y,r){const g=cx.createRadialGradient(x-r*.3,y-r*.3,1,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.4,'#74c0fc');g.addColorStop(1,'#1c7ed6');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();cx.fillStyle='#ffd43b';cx.font=`${r}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('★',x,y+1)}
+function mob(m,t){const x=m.x,y=m.y+Math.sin(t/300+m.ph)*8;
+  cx.fillStyle='#9c36b5';cx.beginPath();cx.arc(x,y,18,0,7);cx.fill();
+  cx.fillStyle='#e599f7';cx.beginPath();cx.ellipse(x-22,y-6+Math.sin(t/60)*4,10,5,-.5,0,7);cx.ellipse(x+22,y-6-Math.sin(t/60)*4,10,5,.5,0,7);cx.fill();
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(x-6,y-3,5,0,7);cx.arc(x+6,y-3,5,0,7);cx.fill();cx.fillStyle='#222';cx.beginPath();cx.arc(x-5,y-2,2.5,0,7);cx.arc(x+5,y-2,2.5,0,7);cx.fill();
+  cx.strokeStyle='#222';cx.lineWidth=2;cx.beginPath();cx.moveTo(x-11,y-10);cx.lineTo(x-2,y-7);cx.moveTo(x+11,y-10);cx.lineTo(x+2,y-7);cx.moveTo(x-6,y+9);cx.lineTo(x+6,y+9);cx.stroke()}
+/* ---------- Réalisme : nuages moelleux, lumière, héros qui s'écrase ---------- */
+const DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;
+const CC={};
+function cloudSprite(w,t){const k=t+Math.round(w/5);if(CC[k])return CC[k];
+  const c=document.createElement('canvas'),pw=w+40,ph=70;c.width=pw*DPR;c.height=ph*DPR;const g=c.getContext('2d');g.scale(DPR,DPR);
+  const top=t==='f'?'#e9ecef':t==='m'?'#e7f5ff':'#ffffff',bot=t==='f'?'#868e96':t==='m'?'#74c0fc':'#b8a9f0';
+  let s=Math.round(w*13)%97;const r=()=>(s=(s*37+11)%97)/97;
+  const puffs=[];const n=Math.max(4,Math.round(w/16));for(let i=0;i<n;i++){const px=20+w*(i+.5)/n,rr=10+r()*(w*.12)+(i&&i<n-1?6:0);puffs.push([px,40-rr*.55,rr])}
+  puffs.push([20+w*.35,26,w*.17],[20+w*.62,24,w*.2]);
+  // ombre de dessous
+  g.fillStyle='rgba(60,40,140,.22)';g.beginPath();g.ellipse(20+w/2,52,w/2+4,7,0,0,7);g.fill();
+  puffs.forEach(([x,y,rr])=>{const gr=g.createRadialGradient(x-rr*.35,y-rr*.45,rr*.1,x,y+rr*.2,rr*1.15);gr.addColorStop(0,top);gr.addColorStop(.65,top);gr.addColorStop(1,bot);g.fillStyle=gr;g.beginPath();g.arc(x,y,rr,0,7);g.fill()});
+  const base=g.createLinearGradient(0,34,0,50);base.addColorStop(0,top);base.addColorStop(1,bot);g.fillStyle=base;g.beginPath();g.roundRect(20,32,w,16,8);g.fill();
+  g.fillStyle='rgba(255,255,255,.7)';puffs.slice(-2).forEach(([x,y,rr])=>{g.beginPath();g.ellipse(x-rr*.3,y-rr*.5,rr*.35,rr*.18,-.3,0,7);g.fill()});
+  if(t==='f'){g.strokeStyle='#495057';g.lineWidth=2;g.beginPath();g.moveTo(20+w*.5,22);g.lineTo(20+w*.44,34);g.lineTo(20+w*.56,40);g.lineTo(20+w*.5,48);g.stroke()}
+  return CC[k]={c,pw,ph}}
+function cloud(x,y,w,t){const s=cloudSprite(w,t);cx.drawImage(s.c,x-20,y-34,s.pw,s.ph)}
+const BG=[0,1].map(L=>Array.from({length:4},(_,i)=>({x:Math.random()*W,y:Math.random()*H*1.4,w:90+Math.random()*120+L*40,L})));
+function sky(){const h=Math.min(1,height/3000);const g=cx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,`rgb(${59-40*h},${91-70*h},${219-150*h})`);g.addColorStop(1,`rgb(${123-80*h},${79-50*h},${214-110*h})`);cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const sg=cx.createRadialGradient(W*.82,H*.12,4,W*.82,H*.12,170);sg.addColorStop(0,`rgba(255,244,200,${.85-h*.5})`);sg.addColorStop(.15,`rgba(255,230,160,${.45-h*.3})`);sg.addColorStop(1,'rgba(255,220,150,0)');cx.fillStyle=sg;cx.fillRect(0,0,W,H);
+  if(h>.2){cx.fillStyle=`rgba(255,255,255,${h})`;for(let i=0;i<40;i++){const sx=(i*97)%W,sy=((i*173)-cam*.1)%H;cx.fillRect(sx,(sy+H)%H,2,2)}}
+  BG.forEach(L=>L.forEach(b=>{const k=b.L?.35:.18,y=((b.y-cam*k)%(H*1.4)+H*1.4)%(H*1.4)-H*.2,a=b.L?.22:.14;for(let i=0;i<4;i++){const px=b.x+(i-1.5)*b.w*.22,py=y+Math.sin(i*2.1)*12,r=b.w*(.22+.06*(i%2));const gr=cx.createRadialGradient(px,py,0,px,py,r);gr.addColorStop(0,`rgba(255,255,255,${a})`);gr.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=gr;cx.fillRect(px-r,py-r,r*2,r*2)}}))}
+function over(){
+  state='over';SAVE.clear();const m=Math.floor(height/10);try{NWF.submit(m)}catch(e){}if(m>best){best=m;try{localStorage.setItem('nahil-saute',best)}catch(e){}}
+  $('best').textContent=best+' m';$('ot').textContent=m>=best&&m>0?'Nouveau record !':'Oh, tu es tombé !';
+  $('op').textContent=`Tu es monté à ${m} mètres et tu as pris ${stars} étoiles. Record : ${best} m.`;$('go').textContent='Rejouer';$('over').style.display='flex';$('go').focus();
+}
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.033,(t-last)/1000);last=t;cx.setTransform(DPR,0,0,DPR,0,0);
+  if(P)P.sq=Math.max(0,(P.sq||0)-dt*5);
+  if(state==='play'){
+    const dir=(keys.ArrowLeft||keys.q||keys.a?-1:0)+(keys.ArrowRight||keys.d?1:0)+touchDir;
+    P.vx+=(dir*1800-P.vx*4)*dt;if(dir)P.face=dir>0?1:-1;
+    P.x+=P.vx*dt;if(P.x<-15)P.x=W+15;if(P.x>W+15)P.x=-15;
+    const oy=P.y;P.vy+=G*dt;P.y+=P.vy*dt;
+    if(P.vy>0)for(const p of plats){if(p.dead)continue;const py=p.y-cam;
+      if(oy+32<=py+2&&P.y+32>=py&&P.x>p.x-10&&P.x<p.x+p.w+10){
+        if(p.t==='f'){p.dead=1;for(let i=0;i<8;i++)parts.push({x:p.x+Math.random()*p.w,y:p.y,vx:(Math.random()-.5)*80,vy:0,t:0,c:'#ced4da'});continue}
+        P.sq=1;P.y=py-32;P.vy=p.spring&&Math.abs(P.x-(p.x+p.w/2))<22?SPRING:JUMP;break}}
+    plats.forEach(p=>{if(p.vx){p.x+=p.vx*dt;if(p.x<0||p.x+p.w>W)p.vx*=-1}});
+    coins=coins.filter(c=>{if(Math.hypot(c.x-P.x,c.y-cam-P.y)<26){stars++;for(let i=0;i<6;i++)parts.push({x:c.x,y:c.y,vx:(Math.random()-.5)*160,vy:-Math.random()*160,t:0,c:'#ffd43b'});return false}return true});
+    for(const m of mobs){if(m.dead)continue;m.x+=m.vx*dt;if(m.x<20||m.x>W-20)m.vx*=-1;
+      const my=m.y-cam;if(Math.hypot(m.x-P.x,my-P.y)<30){if(P.vy>0&&P.y<my-8){m.dead=1;P.vy=JUMP;stars+=3;for(let i=0;i<10;i++)parts.push({x:m.x,y:m.y,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,t:0,c:'#e599f7'})}else{over();break}}}
+    if(P.y<H*.4){const d=H*.4-P.y;P.y+=d;cam-=d;height+=d}
+    while(topY()>cam-H)addPlat(topY()-gap(height));
+    plats=plats.filter(p=>p.y-cam<H+40);coins=coins.filter(c=>c.y-cam<H+40);mobs=mobs.filter(m=>m.y-cam<H+40);
+    if(P.y>H+40)over();
+    $('sc').textContent=Math.floor(height/10)+' m · '+stars+' ★';
+  }
+  parts=parts.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;return p.t<1});
+  sky();
+  if(plats)plats.forEach(p=>{if(p.dead)return;const y=p.y-cam;cloud(p.x,y,p.w,p.t);if(p.spring)ball(p.x+p.w/2,y-10,11)});
+  if(coins)coins.forEach(c=>{cx.shadowColor='#ffe066';cx.shadowBlur=12;cx.fillStyle='#ffd43b';cx.font='26px sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('★',c.x,c.y-cam+Math.sin(t/200+c.x)*3)});
+  cx.shadowBlur=0;if(mobs)mobs.forEach(m=>{if(!m.dead)mob({...m,y:m.y-cam},t)});
+  parts.forEach(p=>{cx.globalAlpha=1-p.t;cx.fillStyle=p.c;cx.fillRect(p.x-3,p.y-cam-3,6,6);cx.globalAlpha=1});
+  if(P)hero(P.x,P.y,P.face);
+  requestAnimationFrame(loop);
+}
+addEventListener('keydown',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false});
+const touches=new Map();
+function upd(){let d=0;touches.forEach(v=>d+=v);touchDir=Math.max(-1,Math.min(1,d))}
+cv.addEventListener('pointerdown',e=>{const b=cv.getBoundingClientRect();touches.set(e.pointerId,e.clientX<b.left+b.width/2?-1:1);upd()});
+cv.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;const b=cv.getBoundingClientRect();touches.set(e.pointerId,e.clientX<b.left+b.width/2?-1:1);upd()});
+['pointerup','pointercancel','pointerleave'].forEach(n=>cv.addEventListener(n,e=>{touches.delete(e.pointerId);upd()}));
+$('go').onclick=()=>{SAVE.clear();$('cont').style.display='none';start()};
+const keep=()=>{if(state==='play')SAVE.set({P,plats,coins,mobs,cam,height,stars})};
+setInterval(keep,2000);addEventListener('pagehide',keep);document.addEventListener('visibilitychange',()=>{if(document.hidden)keep()});
+function showCont(){if(state!=='menu')return;const d=SAVE.get();$('cont').style.display=d?'':'none';$('go').textContent=d?'Nouvelle partie':'Jouer !';if(d)$('cont').textContent='Continuer ('+Math.floor(d.height/10)+' m)'}
+$('cont').onclick=()=>{const d=SAVE.get();if(!d)return;start();$('cont').style.display='none';P=d.P;plats=d.plats;coins=d.coins;mobs=d.mobs;cam=d.cam;height=d.height;stars=d.stars;plats.push({x:Math.max(0,Math.min(W-100,P.x-50)),y:P.y+4,w:100,t:'n'});P.vy=JUMP;};
+SAVE.onFound(showCont);showCont();
+fit();requestAnimationFrame(loop);
+}
+</script>
+<script>window.NWF_CFG={game:'saute',fmt:v=>v+' m'}</script>
+<script>
+/* Nahil World : profils famille (prénom seul) + classement famille.
+   Données : base de l'artefact, collection "famille" (lecture/écriture réservées au propriétaire et aux éditeurs).
+   Sans base (pas connecté) : sauvegarde sur cet appareil seulement. */
+(function(){
+  const CFG = window.NWF_CFG || {};
+  const GAME = CFG.game || 'jeu';
+  const LOWER = !!CFG.lower;            // true = plus petit c'est mieux (temps)
+  const FMT = CFG.fmt || (v => String(v));
+  const BOARDS = CFG.boards || {main: ''};
+  const LS_ME = 'nwf-joueur', LS_DATA = 'nwf-data-' + GAME;
+  const $ = s => document.getElementById(s);
+
+  /* ---------- prénoms ---------- */
+  function cleanName(s){
+    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
+    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+  }
+  function keyOf(name){
+    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+  }
+  const better = (a, b) => b == null || (LOWER ? a < b : a > b);
+
+  /* ---------- stockage ---------- */
+  let db = null, mode = 'wait';
+  const ready = new Promise(res => {
+    let done = false;
+    const fin = d => { if (done) return; done = true; db = d || null; mode = db ? 'db' : 'local'; res(); };
+    setTimeout(() => fin(null), 10000);
+    const t0 = Date.now();
+    (function tryUse(){
+      if (window.claude && typeof window.claude.use === 'function'){
+        Promise.resolve(window.claude.use('db')).then(fin, () => fin(null));
+      } else if (Date.now() - t0 < 3000) setTimeout(tryUse, 150);
+      else fin(null);
+    })();
+  });
+  function localAll(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || '{}') || {}; } catch(e){ return {}; } }
+  function localPut(o){ try { localStorage.setItem(LS_DATA, JSON.stringify(o)); } catch(e){} }
+
+  // lit tous les scores : [{prenom, board, best}]
+  async function loadAll(){
+    await ready;
+    if (mode === 'db'){
+      try {
+        const q = await db.collection('famille').where('game', '==', GAME).get();
+        return q.docs.map(d => d.data()).filter(r => r && typeof r.best === 'number' && r.prenom);
+      } catch(e){ console.warn('classement famille illisible', e); return null; }
+    }
+    return Object.values(localAll());
+  }
+  async function loadPlayers(){
+    await ready;
+    const set = new Map();
+    if (mode === 'db'){
+      try { (await db.collection('joueurs').get()).docs.forEach(d => { const p = d.data(); if (p && p.prenom) set.set(keyOf(p.prenom), cleanName(p.prenom)); }); }
+      catch(e){}
+    }
+    const all = await loadAll(); (all || []).forEach(r => set.set(keyOf(r.prenom), cleanName(r.prenom)));
+    try { JSON.parse(localStorage.getItem('nwf-joueurs') || '[]').forEach(p => set.set(keyOf(p), cleanName(p))); } catch(e){}
+    return [...set.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function addPlayer(name){
+    try { const l = JSON.parse(localStorage.getItem('nwf-joueurs') || '[]'); if (!l.includes(name)){ l.push(name); localStorage.setItem('nwf-joueurs', JSON.stringify(l)); } } catch(e){}
+    await ready;
+    if (mode === 'db'){
+      try { const ref = db.collection('joueurs').doc(keyOf(name)); const s = await ref.get(); if (!s.exists) await ref.set({prenom: name}); } catch(e){}
+    }
+  }
+  // enregistre un score pour un prénom ; renvoie {record, ancien}
+  async function save(name, score, board){
+    const id = GAME + '__' + board + '__' + keyOf(name);
+    await ready;
+    if (mode === 'db'){
+      const ref = db.collection('famille').doc(id);
+      let prev = null;
+      try { const s = await ref.get(); if (s.exists) prev = s.data().best; } catch(e){}
+      if (!better(score, prev)) return {record: false, ancien: prev};
+      try { await ref.set({game: GAME, board, prenom: name, best: score, at: Date.now()}); }
+      catch(e){ console.warn('score non sauvegardé', e); }
+      return {record: true, ancien: prev};
+    }
+    const all = localAll(), prev = all[id] ? all[id].best : null;
+    if (!better(score, prev)) return {record: false, ancien: prev};
+    all[id] = {game: GAME, board, prenom: name, best: score, at: Date.now()}; localPut(all);
+    return {record: true, ancien: prev};
+  }
+
+  /* ---------- interface ---------- */
+  const css = `
+#nwf-pill{position:fixed;top:50px;right:8px;z-index:9999;opacity:.92;font:700 13px/1 system-ui,sans-serif;background:rgba(20,16,60,.85);color:#fff;border:2px solid #ffd84a;border-radius:999px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nwf-pill:focus-visible{outline:3px solid #fff}
+#nwf-bg{position:fixed;inset:0;z-index:10000;background:rgba(10,8,40,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#nwf-bg[hidden]{display:none}
+#nwf-box{background:#fff;color:#22205a;border-radius:18px;max-width:380px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:16px/1.35 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#nwf-box h2{margin:0 0 8px;font-size:20px}
+#nwf-box h3{margin:16px 0 6px;font-size:17px}
+#nwf-box .nwf-chips{display:flex;flex-wrap:wrap;gap:8px}
+#nwf-box button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:#ece9ff;color:#22205a}
+#nwf-box button.on{background:#5b4bff;color:#fff}
+#nwf-box .go{background:#ffd84a}
+#nwf-box input{font:inherit;padding:9px 10px;border:2px solid #c9c3ff;border-radius:12px;width:10em}
+#nwf-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nwf-box .small{font-size:13px;color:#5a5890;margin:6px 0 0}
+#nwf-box .err{color:#c0262d;font-size:14px;min-height:1em;margin:4px 0 0}
+#nwf-box ol{margin:0;padding-left:26px}
+#nwf-box li{padding:3px 0}
+#nwf-box li span{float:right;font-weight:700}
+#nwf-box li.none{list-style:none;margin-left:-26px}
+#nwf-box li.me{color:#5b4bff;font-weight:700}
+#nwf-box .close{float:right;background:none;font-size:22px;padding:0 4px}
+#nwf-toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:10001;background:#ffd84a;color:#22205a;font:700 16px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+#nwf-toast[hidden]{display:none}`;
+  let me = '', pending = null, lastBoard = Object.keys(BOARDS)[0];
+  try { me = cleanName(localStorage.getItem(LS_ME)); } catch(e){}
+  // Prénom envoyé par le menu Nahil World dans le lien (#j + 4 chiffres hexa par lettre) ; sinon, dernier joueur gardé dans la base.
+  const noteJoueur = () => ready.then(() => { if (mode === 'db' && me) return db.collection('joueurs').doc('dernier_joueur').set({dernier: me}); }).catch(() => {});
+  function devient(n){
+    me = n; try { localStorage.setItem(LS_ME, me); } catch(e){}
+    if ($('nwf-pill')) renderPill();
+    if (pending){ const p = pending; pending = null; record(p.score, p.board); }
+  }
+  function duMenu(){
+    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    devient(n); addPlayer(n); noteJoueur();
+  }
+  duMenu(); addEventListener('hashchange', duMenu);
+  ready.then(async () => {
+    if (me || mode !== 'db') return;
+    const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
+    if (n && !me) devient(n);
+  }).catch(() => {});
+
+  function build(){
+    const st = document.createElement('style'); st.textContent = css + (CFG.pill ? '#nwf-pill{' + CFG.pill + '}' : ''); document.head.append(st);
+    const pill = document.createElement('button'); pill.id = 'nwf-pill'; pill.type = 'button';
+    pill.setAttribute('aria-label', 'Choisir le joueur et voir le classement de la famille');
+    const bg = document.createElement('div'); bg.id = 'nwf-bg'; bg.hidden = true;
+    bg.innerHTML = `<div id="nwf-box" role="dialog" aria-modal="true" aria-labelledby="nwf-t">
+      <button class="close" type="button" id="nwf-x" aria-label="Fermer">✕</button>
+      <h2 id="nwf-t">👤 Qui joue ?</h2>
+      <p class="small" id="nwf-pend" hidden></p>
+      <div class="nwf-chips" id="nwf-chips"></div>
+      <h3>Nouveau joueur</h3>
+      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <p class="small">Juste ton prénom, pas de nom de famille.</p>
+      <p class="err" id="nwf-err"></p>
+      <h3>🏆 Classement de la famille</h3>
+      <div class="nwf-chips" id="nwf-boards"></div>
+      <ol id="nwf-list"></ol>
+      <p class="small" id="nwf-mode"></p>
+    </div>`;
+    const toast = document.createElement('div'); toast.id = 'nwf-toast'; toast.hidden = true;
+    document.body.append(pill, bg, toast);
+    pill.onclick = open;
+    $('nwf-x').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    bg.addEventListener('keyup', e => e.stopPropagation());
+    $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
+    $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
+    renderPill();
+  }
+  function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
+  let toastT;
+  function showToast(t){ const el = $('nwf-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+  async function open(){
+    $('nwf-bg').hidden = false; $('nwf-err').textContent = '';
+    const p = $('nwf-pend');
+    if (pending){ p.hidden = false; p.textContent = 'Qui a fait ce score de ' + FMT(pending.score) + ' ? Choisis ton prénom pour le garder.'; }
+    else p.hidden = true;
+    await refresh();
+    (me ? $('nwf-pill') : $('nwf-in')) && (me ? null : $('nwf-in').focus());
+  }
+  function close(){
+    $('nwf-bg').hidden = true;
+    if (pending && !me) showToast('Score pas gardé : choisis ton prénom la prochaine fois');
+    pending = null;
+  }
+  async function choose(raw, isNew){
+    const n = cleanName(raw);
+    if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
+    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
+    me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
+    $('nwf-in').value = ''; $('nwf-err').textContent = '';
+    renderPill();
+    await addPlayer(me);
+    if (pending){ const p = pending; pending = null; await record(p.score, p.board); }
+    await refresh();
+    showToast('C\'est parti, ' + me + ' !');
+  }
+  async function refresh(){
+    const players = await loadPlayers();
+    const chips = $('nwf-chips'); chips.textContent = '';
+    if (!players.length){ const s = document.createElement('p'); s.className = 'small'; s.textContent = 'Personne pour l\'instant. Écris ton prénom en dessous !'; chips.append(s); }
+    players.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (keyOf(n) === keyOf(me)) b.className = 'on'; b.onclick = () => choose(n, false); chips.append(b); });
+    const bb = $('nwf-boards'); bb.textContent = '';
+    const keys = Object.keys(BOARDS);
+    if (keys.length > 1) keys.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = BOARDS[k]; if (k === lastBoard) b.className = 'on'; b.onclick = () => { lastBoard = k; refresh(); }; bb.append(b); });
+    const all = await loadAll(), ol = $('nwf-list'); ol.textContent = '';
+    if (all === null){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Classement pas joignable pour l\'instant.'; ol.append(li); }
+    else {
+      const rows = all.filter(r => (r.board || 'main') === lastBoard).sort((a, b) => LOWER ? a.best - b.best : b.best - a.best);
+      if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+      rows.forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+        li.textContent = (i === 0 ? '👑 ' : '') + cleanName(r.prenom); sp.textContent = FMT(r.best); li.append(sp);
+        if (keyOf(r.prenom) === keyOf(me)) li.className = 'me'; ol.append(li); });
+    }
+    $('nwf-mode').textContent = mode === 'db' ? 'Classement visible seulement par la famille.' : 'Scores gardés sur cet appareil seulement.';
+  }
+  async function record(score, board){
+    const r = await save(me, score, board);
+    if (r.record){
+      const all = (await loadAll()) || [];
+      const rows = all.filter(x => (x.board || 'main') === board);
+      const top = rows.every(x => keyOf(x.prenom) === keyOf(me) || !better(x.best, score) );
+      showToast(top && rows.length > 1 ? '👑 Record de la famille pour ' + me + ' !' : '🏆 Nouveau record pour ' + me + ' !');
+    }
+    return r;
+  }
+
+  window.NWF = {
+    // à appeler à la fin d'une partie
+    submit(score, board){
+      board = board || Object.keys(BOARDS)[0];
+      if (typeof score !== 'number' || !isFinite(score) || (!LOWER && score <= 0)) return Promise.resolve(null);
+      lastBoard = board;
+      if (!me){ if (!pending || pending.board !== board || better(score, pending.score)) pending = {score, board}; return Promise.resolve(null); }
+      return record(score, board);
+    },
+    get player(){ return me; },
+    _test: {cleanName, keyOf, loadAll, ready: () => ready, mode: () => mode}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+
+</script>
+</body>
+</html>

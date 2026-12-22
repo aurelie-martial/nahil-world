@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palet dans les nuages</title>
+<meta name="claude:search" content="Un mini-jeu de palet, avec un robot réglable du niveau 1 au niveau 10, façon air hockey vu du dessus, sur un terrain posé dans les nuages. On déplace son héros aux cheveux bleus pour taper le palet plat et marquer dans la cage adverse. Premier à 7 boules de cristal gagne, contre l'ordinateur ou à deux sur le même écran.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: joyeux, comme un jeu de cour de récré, gros boutons, mots simples.
+IDEA: une table de palet (air hockey) posée sur un nuage, dans le ciel de Nahil World.
+PICTURE: le terrain lui-même, avec le héros, le robot-nuage, le palet et les cages dorées.
+COLOUR and TYPE: ciel bleu-violet, terrain bleu glace, cages dorées, héros rouge, Baloo 2.
+LAYOUT: barre des scores en haut, terrain au centre qui remplit l'écran, aide en bas.
+*/
+:root{color-scheme:light dark;--sky1:#3b5bdb;--sky2:#7b4fd6;--ink:#fff;--gold:#ffd43b;--red:#e03131}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:16px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;
+  background:linear-gradient(180deg,var(--sky1),var(--sky2));display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 0}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}
+h1 b{color:var(--gold)}
+.btn{font:700 16px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:8px 16px;min-height:44px;
+  background:#fff;color:#3b2a8a;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.big{font-size:22px;padding:10px 26px;min-width:220px}
+.btn.gold{background:var(--gold);color:#5a3b00}
+.score{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px}
+.side{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px}
+.balls{display:flex;gap:3px}
+.ball{width:16px;height:16px;border-radius:50%;background:#ffffff33;border:1px solid #ffffff55}
+.ball.on{background:radial-gradient(circle at 35% 30%,#fff,#74c0fc 40%,#1c7ed6);border-color:#fff;box-shadow:0 0 8px #a5d8ff}
+#wrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:4px}
+canvas{display:block;touch-action:none;border-radius:26px;box-shadow:0 10px 30px #0005}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;background:#2b1d6bcc;text-align:center;padding:20px}
+.over[hidden]{display:none}
+.over h2{margin:0;font-size:40px;line-height:1.05;color:var(--gold);text-wrap:balance}
+.over p{margin:0;max-width:34ch;font-size:17px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.diff{max-width:340px}.diff .btn{min-width:56px;padding:8px 10px}.diff .btn[aria-pressed=true]{background:var(--gold);color:#5a3b00}
+footer{text-align:center;font-size:14px;padding:2px 10px 8px;opacity:.9}
+@media(max-width:600px){h1{font-size:18px}.ball{width:12px;height:12px}.side{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nahil <b>World</b> · Palet dans les nuages</h1>
+  <button class="btn" id="pauseBtn" aria-label="Pause">⏸</button>
+</header>
+<div class="score">
+  <div class="side"><span id="nameTop">Robo-Nuage</span><div class="balls" id="ballsTop"></div></div>
+  <div class="side"><div class="balls" id="ballsBot"></div><span>Nahil</span></div>
+</div>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="over" id="menu">
+    <h2>Palet dans les nuages</h2>
+    <p>Tape le palet avec ton héros et marque dans la cage d'en face. Le premier à 7 boules de cristal gagne !</p>
+    <div class="row diff" id="diff">
+      <span style="width:100%">Niveau du robot :</span>
+      <button class="btn" data-d="1">1</button>
+      <button class="btn" data-d="2">2</button>
+      <button class="btn" data-d="3" aria-pressed="true">3</button>
+      <button class="btn" data-d="4">4</button>
+      <button class="btn" data-d="5">5</button>
+      <button class="btn" data-d="6">6</button>
+      <button class="btn" data-d="7">7</button>
+      <button class="btn" data-d="8">8</button>
+      <button class="btn" data-d="9">9</button>
+      <button class="btn" data-d="10">10</button>
+    </div>
+    <button class="btn big gold" id="cont" hidden>Continuer le match</button>
+    <button class="btn big gold" id="play1">1 joueur</button>
+    <button class="btn big" id="play2">2 joueurs</button>
+  </div>
+</div>
+<footer id="help">Doigt ou souris pour bouger · Clavier : flèches (en bas), Z Q S D (en haut)</footer>
+
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+{
+// ====== 1. LES RÉGLAGES DU JEU (tu peux changer ces nombres !) ======
+const W = 600, H = 900;        // taille du terrain (en "points de jeu")
+const GOAL = 220;              // largeur des cages
+const PR = 26;                 // rayon du palet
+const MR = 46;                 // rayon des personnages
+const WIN = 7;                 // nombre de buts pour gagner (7 boules de cristal)
+const MAX_SPEED = 1050;        // vitesse max du palet (plus petit = plus lent)
+const FRICTION = 0.99;         // le palet ralentit un tout petit peu à chaque instant
+const HERO_SPEED = 1100;       // vitesse max des personnages joueurs
+// vitesse du robot pour chaque niveau, du niveau 1 (très lent) au niveau 10 (très fort)
+const AI_SPEED = [0, 110, 160, 210, 260, 310, 360, 420, 480, 550, 640];
+
+// ====== 2. LES OBJETS DU JEU ======
+const puck = { x: W/2, y: H/2, vx: 0, vy: 0 };
+// bot = joueur du bas (Nahil), top = joueur du haut (robot ou joueur 2)
+const bot = { x: W/2, y: H-120, vx: 0, vy: 0, tx: null, ty: null, score: 0 };
+const top = { x: W/2, y: 120,   vx: 0, vy: 0, tx: null, ty: null, score: 0 };
+const SAVE = NWP('palet');
+let mode = 0;        // 0 = menu, 1 = un joueur, 2 = deux joueurs
+let level = 3;       // niveau du robot, de 1 à 10
+let paused = false;
+let freeze = 0;      // petite pause après un but (en secondes)
+let message = "";    // texte affiché au milieu ("BUT !")
+const keys = {};     // touches du clavier appuyées
+
+// ====== 3. LE DESSIN (canvas) ======
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let scale = 1;
+function resize() {
+  const box = document.getElementById('wrap').getBoundingClientRect();
+  scale = Math.min((box.width - 8) / W, (box.height - 8) / H);
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = W * scale + 'px';
+  cv.style.height = H * scale + 'px';
+  cv.width = Math.round(W * scale * dpr);
+  cv.height = Math.round(H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+}
+const ro = new ResizeObserver(resize);
+ro.observe(document.getElementById('wrap'));
+
+// Petits nuages qui flottent sur le terrain
+const clouds = [...Array(7)].map((_, i) => ({ x: Math.random()*W, y: 60 + i*120, s: 0.6 + Math.random()*0.7 }));
+
+function star(x, y, r, color) {   // dessine une étoile à 5 branches
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI/2 + i * Math.PI/5, rr = i % 2 ? r*0.45 : r;
+    ctx.lineTo(x + Math.cos(a)*rr, y + Math.sin(a)*rr);
+  }
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+}
+function circle(x, y, r, color) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill(); }
+function cloud(x, y, s) {
+  ctx.globalAlpha = 0.35;
+  circle(x, y, 30*s, '#fff'); circle(x+30*s, y-10*s, 36*s, '#fff'); circle(x+64*s, y, 28*s, '#fff');
+  ctx.globalAlpha = 1;
+}
+// Une boule de cristal bleue avec des petites étoiles dedans
+function crystal(x, y, r, n) {
+  const g = ctx.createRadialGradient(x-r*0.3, y-r*0.3, r*0.1, x, y, r);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#74c0fc'); g.addColorStop(1, '#1864ab');
+  circle(x, y, r, g);
+  for (let i = 0; i < n; i++) star(x + Math.cos(i*2.4)*r*0.45*(i>0), y + Math.sin(i*2.4)*r*0.45*(i>0), r*0.28, '#ffd43b');
+}
+
+function drawField() {
+  // le sol du terrain : de la glace bleu clair
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#d0ebff'); g.addColorStop(0.5, '#e7f5ff'); g.addColorStop(1, '#d0ebff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  clouds.forEach(c => cloud(c.x, c.y, c.s));
+  // les lignes
+  ctx.strokeStyle = '#748ffc'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2, H/2, 90, 0, Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2, 0, 150, 0, Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2, H, 150, Math.PI, 0); ctx.stroke();
+  crystal(W/2, H/2, 22, 4);  // une boule de cristal au centre
+  // les bords
+  ctx.strokeStyle = '#5f3dc4'; ctx.lineWidth = 14; ctx.strokeRect(0, 0, W, H);
+  // les cages dorées (en haut et en bas)
+  [0, H].forEach(y => {
+    ctx.fillStyle = '#ffd43b'; ctx.fillRect(W/2 - GOAL/2, y === 0 ? 0 : H - 12, GOAL, 12);
+    circle(W/2 - GOAL/2, y, 12, '#f59f00'); circle(W/2 + GOAL/2, y, 12, '#f59f00');
+  });
+}
+
+// Le héros de Nahil World vu du dessus : t-shirt rouge, étoile jaune,
+// cheveux bleus en pointes et bandeau rouge
+function drawHero(p, flip) {
+  ctx.save(); ctx.translate(p.x, p.y); if (flip) ctx.rotate(Math.PI);
+  circle(4, 8, MR, '#0003');                          // ombre
+  circle(0, 0, MR, '#c92a2a'); circle(0, 0, MR-6, '#e03131'); // corps rouge
+  star(0, MR*0.45, 14, '#ffd43b');                    // étoile sur le torse
+  for (let i = 0; i < 7; i++) {                       // cheveux en pointes
+    const a = Math.PI + 0.2 + i * (Math.PI - 0.4) / 6;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a-0.35)*20, -12 + Math.sin(a-0.35)*20);
+    ctx.lineTo(Math.cos(a)*36, -12 + Math.sin(a)*36);
+    ctx.lineTo(Math.cos(a+0.35)*20, -12 + Math.sin(a+0.35)*20);
+    ctx.fillStyle = '#1c7ed6'; ctx.fill();
+  }
+  circle(0, -8, 22, '#ffd8a8');                       // visage
+  ctx.fillStyle = '#e03131'; ctx.fillRect(-22, -26, 44, 8); // bandeau
+  circle(-8, -8, 3.5, '#222'); circle(8, -8, 3.5, '#222');  // yeux
+  ctx.beginPath(); ctx.arc(0, -1, 7, 0.2, Math.PI-0.2); ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.restore();
+}
+
+// L'adversaire : Robo-Nuage, un petit robot violet avec une antenne
+function drawRobot(p) {
+  ctx.save(); ctx.translate(p.x, p.y);
+  circle(4, 8, MR, '#0003');
+  circle(0, 0, MR, '#5f3dc4'); circle(0, 0, MR-6, '#7950f2');
+  ctx.strokeStyle = '#d0bfff'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, -MR+6); ctx.lineTo(0, -MR-10); ctx.stroke();
+  circle(0, -MR-12, 7, '#ffd43b');                    // antenne
+  ctx.fillStyle = '#212529'; ctx.beginPath(); ctx.roundRect(-28, -14, 56, 24, 12); ctx.fill(); // visière
+  circle(-12, -2, 6, '#63e6be'); circle(12, -2, 6, '#63e6be');  // yeux lumineux
+  cloud(-30, 30, 0.35);
+  ctx.restore();
+}
+
+// Le palet : un disque tout plat qui brille
+function drawPuck() {
+  circle(puck.x + 3, puck.y + 5, PR, '#0003');
+  circle(puck.x, puck.y, PR, '#343a40');
+  circle(puck.x, puck.y, PR - 5, '#495057');
+  star(puck.x, puck.y, 11, '#ffd43b');
+}
+
+function draw() {
+  drawField();
+  drawPuck();
+  drawHero(bot, false);
+  if (mode === 2) drawHero(top, true); else drawRobot(top);
+  if (message) {
+    ctx.font = '800 80px "Baloo 2", sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 10; ctx.strokeStyle = '#5f3dc4'; ctx.strokeText(message, W/2, H/2 + 25);
+    ctx.fillStyle = '#ffd43b'; ctx.fillText(message, W/2, H/2 + 25);
+  }
+}
+
+// ====== 4. LES COMMANDES ======
+// Doigts et souris : chaque doigt contrôle le joueur de sa moitié de terrain
+const fingers = {};
+function toField(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
+}
+function whoFor(y) { return (mode === 2 && y < H/2) ? top : bot; }
+cv.addEventListener('pointerdown', e => {
+  const p = toField(e); const who = whoFor(p.y);
+  fingers[e.pointerId] = who; who.tx = p.x; who.ty = p.y;
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  const p = toField(e);
+  let who = fingers[e.pointerId];
+  if (!who && e.pointerType === 'mouse') who = whoFor(p.y); // la souris marche même sans clic
+  if (who) { who.tx = p.x; who.ty = p.y; }
+});
+const lift = e => { delete fingers[e.pointerId]; };
+cv.addEventListener('pointerup', lift);
+cv.addEventListener('pointercancel', lift);
+
+// Clavier : e.code donne la place de la touche, donc Z Q S D marche en AZERTY
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+function keyMove(p, up, down, left, right) {
+  const dx = (keys[right] ? 1 : 0) - (keys[left] ? 1 : 0);
+  const dy = (keys[down] ? 1 : 0) - (keys[up] ? 1 : 0);
+  if (dx || dy) { p.tx = p.x + dx * 60; p.ty = p.y + dy * 60; }
+}
+
+// ====== 5. LA PHYSIQUE ======
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// Déplace un personnage vers sa cible, sans sortir de sa moitié
+function moveMallet(p, isTop, dt, maxSpeed) {
+  const ox = p.x, oy = p.y;
+  if (p.tx !== null) {
+    const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+    const step = Math.min(d, maxSpeed * dt);
+    if (d > 0) { p.x += dx / d * step; p.y += dy / d * step; }
+  }
+  p.x = clamp(p.x, MR + 7, W - MR - 7);
+  p.y = isTop ? clamp(p.y, MR + 7, H/2 - MR) : clamp(p.y, H/2 + MR, H - MR - 7);
+  p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;   // sa vitesse sert à frapper fort
+}
+
+// Le palet touche un personnage ? Il rebondit et prend de l'élan
+function hit(p) {
+  const dx = puck.x - p.x, dy = puck.y - p.y, d = Math.hypot(dx, dy);
+  if (d === 0 || d >= PR + MR) return;
+  const nx = dx / d, ny = dy / d;
+  puck.x = p.x + nx * (PR + MR); puck.y = p.y + ny * (PR + MR);  // on le sort du personnage
+  const rel = (puck.vx - p.vx) * nx + (puck.vy - p.vy) * ny;
+  if (rel < 0) { puck.vx -= 1.6 * rel * nx; puck.vy -= 1.6 * rel * ny; beep(520, 0.05); }
+}
+
+// Les poteaux des cages sont de petits ronds durs
+function post(x, y) {
+  const dx = puck.x - x, dy = puck.y - y, d = Math.hypot(dx, dy), m = PR + 12;
+  if (d === 0 || d >= m) return;
+  const nx = dx / d, ny = dy / d, v = puck.vx * nx + puck.vy * ny;
+  puck.x = x + nx * m; puck.y = y + ny * m;
+  if (v < 0) { puck.vx -= 2 * v * nx; puck.vy -= 2 * v * ny; }
+}
+
+function movePuck(dt) {
+  puck.x += puck.vx * dt; puck.y += puck.vy * dt;
+  const inMouth = Math.abs(puck.x - W/2) < GOAL/2 - PR;
+  // murs de gauche et de droite
+  if (puck.x < PR + 7) { puck.x = PR + 7; puck.vx = Math.abs(puck.vx); beep(300, 0.03); }
+  if (puck.x > W - PR - 7) { puck.x = W - PR - 7; puck.vx = -Math.abs(puck.vx); beep(300, 0.03); }
+  // murs du haut et du bas (sauf devant la cage)
+  if (!inMouth && puck.y < PR + 7) { puck.y = PR + 7; puck.vy = Math.abs(puck.vy); beep(300, 0.03); }
+  if (!inMouth && puck.y > H - PR - 7) { puck.y = H - PR - 7; puck.vy = -Math.abs(puck.vy); beep(300, 0.03); }
+  [[W/2 - GOAL/2, 0], [W/2 + GOAL/2, 0], [W/2 - GOAL/2, H], [W/2 + GOAL/2, H]].forEach(([x, y]) => post(x, y));
+  // BUT !
+  if (puck.y < -PR) goal(bot);
+  if (puck.y > H + PR) goal(top);
+}
+
+// ====== 6. L'ORDINATEUR (Robo-Nuage) ======
+function robotThink() {
+  if (puck.y < H/2 + 40 && puck.y > top.y - 10) {
+    // le palet est devant lui : il fonce dessus pour le taper vers le bas
+    top.tx = puck.x + (puck.x - W/2) * 0.15; top.ty = puck.y - 10;
+  } else {
+    // sinon il retourne garder sa cage
+    top.tx = W/2 + (puck.x - W/2) * 0.5; top.ty = 110;
+  }
+  // aux petits niveaux, le robot se trompe un peu de place
+  if (level < 6) top.tx += Math.sin(performance.now() / 300) * (6 - level) * 12;
+}
+
+// ====== 7. LES BUTS ET LE SCORE ======
+function goal(scorer) {
+  scorer.score++;
+  beep(880, 0.15); setTimeout(() => beep(1180, 0.2), 150);
+  showScore();
+  const loser = scorer === bot ? top : bot;
+  if (scorer.score >= WIN) return endGame(scorer);
+  SAVE.set({ mode, level, b: bot.score, t: top.score });
+  message = 'BUT !'; freeze = 1.2;
+  // le palet repart du côté de celui qui a pris le but
+  puck.x = W/2; puck.y = loser === top ? H/2 - 120 : H/2 + 120; puck.vx = 0; puck.vy = 0;
+}
+
+function showScore() {
+  const balls = n => [...Array(WIN)].map((_, i) => `<span class="ball${i < n ? ' on' : ''}"></span>`).join('');
+  document.getElementById('ballsTop').innerHTML = balls(top.score);
+  document.getElementById('ballsBot').innerHTML = balls(bot.score);
+}
+
+function endGame(winner) {
+  mode = 0; SAVE.clear(); document.getElementById('cont').hidden = true;
+  const m = document.getElementById('menu');
+  let title = winner === bot ? 'Nahil gagne ! 🏆' : 'Robo-Nuage gagne !';
+  if (m.dataset.two === '1') title = winner === bot ? 'Le joueur du bas gagne ! 🏆' : 'Le joueur du haut gagne ! 🏆';
+  m.querySelector('h2').textContent = title;
+  m.querySelector('p').textContent = `Score : ${bot.score} à ${top.score}. On rejoue ?`;
+  m.hidden = false;
+}
+
+function start(m) {
+  mode = m; paused = false; freeze = 0.8; message = 'GO !';
+  bot.score = top.score = 0; showScore();
+  Object.assign(bot, { x: W/2, y: H - 120, tx: null, ty: null });
+  Object.assign(top, { x: W/2, y: 120, tx: null, ty: null });
+  Object.assign(puck, { x: W/2, y: H/2 + 120, vx: 0, vy: 0 });
+  document.getElementById('nameTop').textContent = m === 2 ? 'Joueur 2' : 'Robo-Nuage';
+  const menu = document.getElementById('menu');
+  menu.hidden = true; menu.dataset.two = m === 2 ? '1' : '0';
+}
+
+function togglePause() {
+  if (!mode) return;
+  paused = !paused;
+  const m = document.getElementById('menu');
+  m.querySelector('h2').textContent = paused ? 'Pause' : '';
+  m.querySelector('p').textContent = 'Appuie sur un bouton pour rejouer, ou sur ⏸ pour continuer.';
+  m.hidden = !paused; document.getElementById('cont').hidden = true;
+}
+
+// ====== 8. LES SONS (petits bips) ======
+let audio = null;
+function beep(freq, dur) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = freq; o.type = 'triangle';
+  g.gain.setValueAtTime(0.15, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+}
+function startAudio() { try { audio = audio || new AudioContext(); audio.resume(); } catch (e) { audio = null; } }
+
+// ====== 9. LES BOUTONS ======
+document.getElementById('play1').onclick = () => { startAudio(); SAVE.clear(); start(1); };
+document.getElementById('play2').onclick = () => { startAudio(); SAVE.clear(); start(2); };
+function showCont() {
+  if (mode) return;
+  const d = SAVE.get(), b = document.getElementById('cont'); b.hidden = !d;
+  if (d) b.textContent = 'Continuer le match (' + d.b + ' à ' + d.t + ')';
+}
+document.getElementById('cont').onclick = () => {
+  const d = SAVE.get(); if (!d) return; startAudio();
+  level = d.level || 3; document.querySelectorAll('#diff .btn').forEach(x => x.setAttribute('aria-pressed', +x.dataset.d === level));
+  start(d.mode); bot.score = d.b; top.score = d.t; showScore();
+};
+SAVE.onFound(showCont);
+showCont();
+document.getElementById('pauseBtn').onclick = togglePause;
+document.querySelectorAll('#diff .btn').forEach(b => b.onclick = () => {
+  level = +b.dataset.d;
+  document.querySelectorAll('#diff .btn').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+
+// ====== 10. LA BOUCLE DU JEU (environ 60 fois par seconde) ======
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (mode && !paused) {
+    if (freeze > 0) { freeze -= dt; if (freeze <= 0) message = ''; }
+    else {
+      keyMove(bot, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight');
+      if (mode === 2) keyMove(top, 'KeyW', 'KeyS', 'KeyA', 'KeyD');
+      else { keyMove(bot, 'KeyW', 'KeyS', 'KeyA', 'KeyD'); robotThink(); }
+      // on découpe chaque image en 4 petits pas pour que le palet ne traverse rien
+      const steps = 4, sdt = dt / steps;
+      for (let i = 0; i < steps && mode && freeze <= 0; i++) {
+        moveMallet(bot, false, sdt, HERO_SPEED);
+        moveMallet(top, true, sdt, mode === 2 ? HERO_SPEED : AI_SPEED[level]);
+        hit(bot); hit(top);
+        movePuck(sdt);
+      }
+      puck.vx *= FRICTION; puck.vy *= FRICTION;
+      const sp = Math.hypot(puck.vx, puck.vy);
+      if (sp > MAX_SPEED) { puck.vx *= MAX_SPEED / sp; puck.vy *= MAX_SPEED / sp; }
+    }
+  }
+  clouds.forEach(c => { c.x += 8 * dt; if (c.x > W + 40) c.x = -110; });  // les nuages avancent
+  draw();
+  requestAnimationFrame(loop);
+}
+resize(); showScore(); requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

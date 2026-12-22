@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foot Grosse Tête</title>
+<meta name="claude:search" content="Un mini-jeu de foot vu de côté, avec de gros personnages qui n'ont qu'une grosse tête et une chaussure à crampons. On saute, on tape le ballon et on marque dans la cage d'en face, sur un terrain posé sur un nuage. Contre le robot Robo-Nuage du niveau 1 au niveau 10, ou à deux sur le même écran. Une boule de cristal donne un super tir. Premier à 7 buts gagne.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: joyeux, comme un match dans la cour de récré, gros boutons, mots simples.
+IDEA: un match de foot de côté, sur une pelouse posée sur un nuage, dans le ciel de Nahil World.
+PICTURE: le terrain lui-même : deux grosses têtes, leurs chaussures, le ballon et les cages dorées.
+COLOUR and TYPE: ciel bleu-violet, pelouse verte, cages dorées, héros rouge et bleu, Baloo 2.
+LAYOUT: barre des scores en haut, terrain au centre, boutons tactiles en bas.
+*/
+:root{color-scheme:light dark;--sky1:#3b5bdb;--sky2:#7b4fd6;--ink:#fff;--gold:#ffd43b;--red:#e03131}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:16px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;
+  background:linear-gradient(180deg,var(--sky1),var(--sky2));display:flex;flex-direction:column;
+  -webkit-user-select:none;user-select:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 0}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}
+h1 b{color:var(--gold)}
+.btn{font:700 16px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:8px 16px;min-height:44px;
+  background:#fff;color:#3b2a8a;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.big{font-size:22px;padding:10px 26px;min-width:220px}
+.btn.gold{background:var(--gold);color:#5a3b00}
+.score{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px}
+.side{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px}
+.balls{display:flex;gap:3px}
+.ball{width:16px;height:16px;border-radius:50%;background:#ffffff33;border:1px solid #ffffff55}
+.ball.on{background:radial-gradient(circle at 35% 30%,#fff,#74c0fc 40%,#1c7ed6);border-color:#fff;box-shadow:0 0 8px #a5d8ff}
+#wrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:4px}
+canvas{display:block;touch-action:none;border-radius:22px;box-shadow:0 10px 30px #0005}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;background:#2b1d6bcc;text-align:center;padding:20px;overflow:auto}
+.over[hidden]{display:none}
+.over h2{margin:0;font-size:40px;line-height:1.05;color:var(--gold);text-wrap:balance}
+.over p{margin:0;max-width:38ch;font-size:17px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.diff{max-width:340px}.diff .btn{min-width:56px;padding:8px 10px}.diff .btn[aria-pressed=true]{background:var(--gold);color:#5a3b00}
+#pads{display:none;justify-content:space-between;gap:10px;padding:4px 12px 8px}
+body.touch #pads{display:flex}
+.pad{display:flex;gap:8px}
+.pad button{font:800 26px "Baloo 2",sans-serif;width:64px;height:64px;border-radius:50%;border:0;
+  background:#ffffffdd;color:#3b2a8a;box-shadow:0 4px 0 #0003;touch-action:none}
+.pad button.on{background:var(--gold);transform:translateY(2px)}
+.pad.p2 button{background:#d0bfffdd}
+footer{text-align:center;font-size:14px;padding:2px 10px 8px;opacity:.9}
+body.touch footer{display:none}
+@media(max-width:600px){h1{font-size:18px}.ball{width:12px;height:12px}.side{font-size:15px}
+  .pad button{width:54px;height:54px;font-size:22px}.over h2{font-size:32px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nahil <b>World</b> · Foot Grosse Tête</h1>
+  <button class="btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+</header>
+<div class="score">
+  <div class="side"><span>Nahil</span><div class="balls" id="ballsL"></div></div>
+  <div class="side"><div class="balls" id="ballsR"></div><span id="nameR">Robo-Nuage</span></div>
+</div>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="over" id="menu">
+    <h2>Foot Grosse Tête ⚽</h2>
+    <p>Saute, tape le ballon avec ta chaussure ou ta tête, et marque dans la cage d'en face ! Attrape la boule de cristal pour un super tir. Le premier à 7 buts gagne !</p>
+    <div class="row diff" id="diff">
+      <span style="width:100%">Niveau de Robo-Nuage :</span>
+      <button class="btn" data-d="1" aria-pressed="true">1</button>
+      <button class="btn" data-d="2">2</button>
+      <button class="btn" data-d="3">3</button>
+      <button class="btn" data-d="4">4</button>
+      <button class="btn" data-d="5">5</button>
+      <button class="btn" data-d="6">6</button>
+      <button class="btn" data-d="7">7</button>
+      <button class="btn" data-d="8">8</button>
+      <button class="btn" data-d="9">9</button>
+      <button class="btn" data-d="10">10</button>
+    </div>
+    <button class="btn big gold" id="cont" hidden>Continuer le match</button>
+    <button class="btn big gold" id="play1">1 joueur</button>
+    <button class="btn big" id="play2">2 joueurs</button>
+  </div>
+  <div class="over" id="pauseBox" hidden>
+    <h2>Pause</h2>
+    <button class="btn big gold" id="resume">Continuer</button>
+    <button class="btn big" id="toMenu1">Menu</button>
+  </div>
+  <div class="over" id="endBox" hidden>
+    <h2 id="endTitle">Bravo !</h2>
+    <p id="endText"></p>
+    <button class="btn big gold" id="again">Rejouer</button>
+    <button class="btn big" id="toMenu2">Menu</button>
+  </div>
+</div>
+<div id="pads"></div>
+<footer id="help">1 joueur : flèches ou Z Q D pour bouger et sauter · Espace ou S pour taper</footer>
+
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+{
+// ====== 1. LES RÉGLAGES DU JEU (tu peux changer ces nombres !) ======
+const W = 1000, H = 560;      // taille du terrain (en "points de jeu")
+const GROUND = 470;           // hauteur de la pelouse
+const GW = 80;                // profondeur des cages
+const CB = 290;               // hauteur de la barre des cages
+const R = 40;                 // rayon de la grosse tête
+const FR = 15;                // taille de la chaussure
+const BR = 22;                // rayon du ballon
+const WIN = 7;                // nombre de buts pour gagner
+const SPEED = 300;            // vitesse des joueurs
+const JUMP = 650;             // force du saut
+const G_PLAYER = 1700;        // gravité des joueurs
+const G_BALL = 950;           // gravité du ballon (plus petit = ballon plus "flottant")
+const KICK = 640;             // force d'un tir normal
+const SUPER = 1000;           // force du super tir (boule de cristal)
+const MAX_V = 1050;           // vitesse max du ballon
+const KICK_T = 0.22;          // durée du coup de pied (en secondes)
+const FOOT_Y = R + 14;        // la chaussure est sous la tête
+const REST_Y = GROUND - FOOT_Y - FR;
+// vitesse de Robo-Nuage : niveau 1 très lent, niveau 10 aussi rapide que toi
+const AI_SPEED = [0, 110, 130, 150, 170, 190, 215, 240, 260, 280, 300];
+
+// ====== 2. LES OBJETS DU JEU ======
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const SAVE = NWP('foot');
+let scale = 1, mode = 1, level = 1, state = 'menu', timer = 0, message = '', audio = null;
+const ball = { x: W/2, y: 180, vx: 0, vy: 0, rot: 0, fire: 0, trail: [] };
+const L = makePlayer(-1), Rt = makePlayer(1);   // L = Nahil (à gauche), Rt = robot ou joueur 2 (à droite)
+const crystal = { on: false, x: 0, y: 0, life: 0, wait: 8 };
+const ai = { t: 0, tx: W*0.75, jump: false, kick: false };
+const texts = [];
+let lastTouch = null;
+const clouds = [[120,80,1],[420,50,0.7],[720,95,1.1],[900,40,0.6],[260,160,0.5]];
+
+function makePlayer(side) {
+  return { side, x: side < 0 ? W*0.25 : W*0.75, y: REST_Y, vx: 0, vy: 0, dir: -side,
+           kick: 0, kickHit: false, cd: 0, power: false, score: 0, prevKick: false, ground: true };
+}
+
+// ====== 3. LE CLAVIER ET LES BOUTONS TACTILES ======
+const keys = {};
+const tin = { 1: {}, 2: {} };
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (state !== 'menu' && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+
+function buildPads() {
+  const pads = document.getElementById('pads'); pads.innerHTML = '';
+  const make = (list, cls) => {
+    const d = document.createElement('div'); d.className = 'pad ' + cls;
+    for (const [p, a, label] of list) {
+      const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-label', a);
+      const on = v => e => { e.preventDefault(); tin[p][a] = v; b.classList.toggle('on', v);
+                             if (v) { startAudio(); try { b.setPointerCapture(e.pointerId); } catch (_) {} } };
+      b.addEventListener('pointerdown', on(true));
+      for (const ev of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(ev, on(false));
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      d.appendChild(b);
+    }
+    pads.appendChild(d);
+  };
+  if (mode === 1) {
+    make([[1,'left','◀'],[1,'right','▶']], 'p1');
+    make([[1,'jump','⬆'],[1,'kick','⚽']], 'p1');
+  } else {
+    make([[1,'left','◀'],[1,'right','▶'],[1,'jump','⬆'],[1,'kick','⚽']], 'p1');
+    make([[2,'left','◀'],[2,'right','▶'],[2,'jump','⬆'],[2,'kick','⚽']], 'p2');
+  }
+  tin[1] = {}; tin[2] = {};
+  resize();
+}
+
+function humanInput(n) {
+  const k = keys, t = tin[n];
+  if (n === 1) {
+    const solo = mode === 1;   // tout seul : les flèches marchent aussi
+    return {
+      left:  k.KeyA || (solo && k.ArrowLeft)  || t.left,
+      right: k.KeyD || (solo && k.ArrowRight) || t.right,
+      jump:  k.KeyW || (solo && k.ArrowUp)    || t.jump,
+      kick:  k.KeyS || k.Space || (solo && k.ArrowDown) || t.kick };
+  }
+  return { left: k.ArrowLeft || t.left, right: k.ArrowRight || t.right, jump: k.ArrowUp || t.jump,
+           kick: k.ArrowDown || k.Enter || k.NumpadEnter || t.kick };
+}
+
+// ====== 4. LES PETITS OUTILS ======
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hyp = Math.hypot;
+function footPos(p) {
+  const t = p.kick > 0 ? 1 - p.kick / KICK_T : 0, s = Math.sin(Math.PI * t);
+  return { x: p.x + p.dir * (16 + 38*s), y: p.y + FOOT_Y - 34*s, s };
+}
+function say(text, x, y, color) { texts.push({ text, x, y, t: 1.2, color: color || '#ffd43b' }); }
+
+// ====== 5. FAIRE BOUGER LES JOUEURS ======
+function updatePlayer(p, inp, spd, dt) {
+  if (inp.left && !inp.right) p.vx = -spd; else if (inp.right && !inp.left) p.vx = spd; else p.vx = 0;
+  if (inp.jump && p.ground) { p.vy = -JUMP; p.ground = false; beep(330, 0.05); }
+  if (inp.kick && !p.prevKick && p.cd <= 0) { p.kick = KICK_T; p.kickHit = false; p.cd = 0.3; }
+  p.prevKick = !!inp.kick;
+  p.vy += G_PLAYER * dt;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (p.y >= REST_Y) { p.y = REST_Y; p.vy = 0; p.ground = true; }
+  p.x = clamp(p.x, R, W - R);
+  p.kick = Math.max(0, p.kick - dt); p.cd -= dt;
+}
+function separate(a, b) {           // les deux joueurs ne peuvent pas se traverser
+  const dx = b.x - a.x, min = 2*R - 4;
+  if (Math.abs(dx) < min && Math.abs(a.y - b.y) < 2*R) {
+    const s = Math.sign(dx) || 1, o = (min - Math.abs(dx)) / 2;
+    a.x = clamp(a.x - s*o, R, W - R); b.x = clamp(b.x + s*o, R, W - R);
+  }
+}
+
+// ====== 6. LE BALLON ======
+function bounceOff(cx, cy, cr, cvx, cvy, k, who) {
+  const dx = ball.x - cx, dy = ball.y - cy, d = hyp(dx, dy) || 0.01, min = cr + BR;
+  if (d >= min) return false;
+  const nx = dx/d, ny = dy/d;
+  ball.x = cx + nx*min; ball.y = cy + ny*min;
+  const rel = (ball.vx - cvx)*nx + (ball.vy - cvy)*ny;
+  if (rel < 0) { ball.vx -= (1+k)*rel*nx; ball.vy -= (1+k)*rel*ny; if (rel < -120) beep(500, 0.04); }
+  if (who) lastTouch = who;
+  return true;
+}
+function touchBall(p) {
+  const f = footPos(p);
+  if (p.kick > 0 && !p.kickHit && hyp(ball.x - f.x, ball.y - f.y) < FR + BR + 16) {
+    const power = p.power ? SUPER : KICK;
+    const ang = ball.y < f.y - 12 ? 0.35 : 0.6;   // tir un peu en l'air
+    ball.vx = p.dir * power * Math.cos(ang); ball.vy = -power * Math.sin(ang);
+    p.kickHit = true; lastTouch = p;
+    if (p.power) { p.power = false; ball.fire = 1.3; beep(990, 0.12); say('SUPER TIR !', ball.x, ball.y - 40, '#74c0fc'); }
+    else beep(620, 0.06);
+    return;
+  }
+  bounceOff(p.x, p.y, R, p.vx, p.vy, 0.55, p);   // la tête
+  bounceOff(f.x, f.y, FR, p.vx, p.vy, 0.5, p);   // la chaussure
+}
+function hitBar(x1, x2, push) {      // la barre en haut des cages
+  const cx = clamp(ball.x, x1, x2), cy = CB;
+  const dx = ball.x - cx, dy = ball.y - cy, d = hyp(dx, dy) || 0.01, min = BR + 5;
+  if (d < min) {
+    const nx = dx/d, ny = dy/d;
+    ball.x = cx + nx*min; ball.y = cy + ny*min;
+    const rel = ball.vx*nx + ball.vy*ny;
+    if (rel < 0) { ball.vx -= 1.7*rel*nx; ball.vy -= 1.7*rel*ny; beep(260, 0.05); }
+    if (ny < -0.5) ball.vx += push * 40;   // ne reste pas coincé sur la barre
+  }
+}
+function updateBall(dt) {
+  ball.vy += G_BALL * dt;
+  ball.vx *= 1 - 0.12*dt;
+  const sp = hyp(ball.vx, ball.vy);
+  if (sp > MAX_V) { ball.vx *= MAX_V/sp; ball.vy *= MAX_V/sp; }
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  ball.rot += ball.vx * dt / BR;
+  if (ball.y > GROUND - BR) {
+    ball.y = GROUND - BR;
+    ball.vy = Math.abs(ball.vy) < 90 ? 0 : -ball.vy * 0.68;
+    ball.vx *= Math.pow(0.6, dt);
+  }
+  if (ball.y < BR) { ball.y = BR; ball.vy = Math.abs(ball.vy) * 0.7; }
+  if (ball.x < BR) { ball.x = BR; ball.vx = Math.abs(ball.vx) * 0.6; }
+  if (ball.x > W - BR) { ball.x = W - BR; ball.vx = -Math.abs(ball.vx) * 0.6; }
+  hitBar(0, GW, 1); hitBar(W - GW, W, -1);
+  ball.fire = Math.max(0, ball.fire - dt);
+  ball.trail.push([ball.x, ball.y]); if (ball.trail.length > 10) ball.trail.shift();
+}
+
+// ====== 7. LA BOULE DE CRISTAL (bonus) ======
+function updateCrystal(dt) {
+  if (!crystal.on) {
+    crystal.wait -= dt;
+    if (crystal.wait <= 0) Object.assign(crystal, { on: true, x: 320 + Math.random()*360, y: 235 + Math.random()*80, life: 9 });
+    return;
+  }
+  crystal.life -= dt;
+  if (crystal.life <= 0) { crystal.on = false; crystal.wait = 9 + Math.random()*6; return; }
+  const cy = crystal.y + Math.sin(performance.now()/300) * 6;
+  let who = null;
+  for (const p of [L, Rt]) if (hyp(p.x - crystal.x, p.y - cy) < R + 16) who = p;
+  if (!who && lastTouch && hyp(ball.x - crystal.x, ball.y - cy) < BR + 16) who = lastTouch;
+  if (who) {
+    who.power = true; crystal.on = false; crystal.wait = 10 + Math.random()*6;
+    say('Super tir prêt !', crystal.x, cy - 30, '#a5d8ff');
+    beep(880, 0.08); setTimeout(() => beep(1320, 0.1), 90);
+  }
+}
+
+// ====== 8. L'ORDINATEUR (Robo-Nuage) ======
+function robotInput(p, dt) {
+  ai.t -= dt;
+  if (ai.t <= 0) {
+    ai.t = 0.6 - 0.05*(level - 1);                       // temps de réflexion
+    const err = (Math.random()*2 - 1) * (80 - 7*level);  // il se trompe un peu (moins à haut niveau)
+    const bx = ball.x + ball.vx * 0.05 * level;          // il devine où va le ballon
+    if (bx < p.x - 5) ai.tx = bx + BR + R*0.7 + err*0.5; // se placer derrière le ballon
+    else ai.tx = bx + 90 + Math.abs(err);                // revenir derrière le ballon
+    if (ball.x < W*0.4) ai.tx += (W*0.7 - ai.tx) * Math.max(0, 0.55 - level*0.05); // petit niveau : reste chez lui
+    ai.jump = ball.y < p.y - 50 && Math.abs(ball.x - p.x) < 110 && Math.random() < 0.08 + 0.07*level;
+    ai.kick = Math.random() < 0.25 + 0.075*level;
+  }
+  const inp = { left: false, right: false, jump: false, kick: false };
+  if (ai.tx < p.x - 10) inp.left = true; else if (ai.tx > p.x + 10) inp.right = true;
+  if (ai.jump) { inp.jump = true; ai.jump = false; }
+  const f = footPos(p);
+  if (ai.kick && ball.x < p.x + 5 && hyp(ball.x - f.x, ball.y - f.y) < 75) { inp.kick = true; ai.kick = false; }
+  if (crystal.on && level >= 4 && Math.abs(crystal.x - p.x) < 60 && Math.random() < 0.02*level) inp.jump = true;
+  return inp;
+}
+
+// ====== 9. LE MATCH ======
+function kickoff(towards) {
+  Object.assign(L, { x: W*0.25, y: REST_Y, vx: 0, vy: 0, kick: 0 });
+  Object.assign(Rt, { x: W*0.75, y: REST_Y, vx: 0, vy: 0, kick: 0 });
+  Object.assign(ball, { x: W/2, y: 170, vx: towards * 60, vy: 0, fire: 0, trail: [] });
+  lastTouch = null; state = 'ready'; timer = 1.1; message = 'Prêt ?';
+}
+function goal(scorer) {
+  scorer.score++; showScore(); state = 'goal';
+  if (scorer.score < WIN) SAVE.set({ mode, level, l: L.score, r: Rt.score }); timer = 1.6; message = 'BUT ! ⚽';
+  beep(880, 0.15); setTimeout(() => beep(1180, 0.2), 150);
+  confetti(scorer === L ? W - GW/2 : GW/2);
+}
+const bits = [];
+function confetti(x) {
+  for (let i = 0; i < 40; i++) bits.push({ x, y: 380, vx: (Math.random()-0.5)*500, vy: -200 - Math.random()*400,
+    c: ['#ffd43b','#74c0fc','#ff6b6b','#69db7c','#fff'][i % 5], t: 1.6 });
+}
+function step(dt) {
+  for (const b of bits) { b.vy += 900*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.t -= dt; }
+  for (let i = bits.length - 1; i >= 0; i--) if (bits[i].t <= 0) bits.splice(i, 1);
+  for (const t of texts) { t.t -= dt; t.y -= 30*dt; }
+  for (let i = texts.length - 1; i >= 0; i--) if (texts[i].t <= 0) texts.splice(i, 1);
+
+  if (state === 'ready') { timer -= dt; if (timer < 0.4) message = 'Partez !'; if (timer <= 0) { state = 'play'; message = ''; } return; }
+  if (state === 'goal') {
+    timer -= dt; updateBall(dt);
+    if (timer <= 0) {
+      const w = L.score >= WIN ? L : Rt.score >= WIN ? Rt : null;
+      if (w) endGame(w); else kickoff(lastScorer === L ? 1 : -1);
+    }
+    return;
+  }
+  if (state !== 'play') return;
+  updatePlayer(L, humanInput(1), SPEED, dt);
+  if (mode === 2) updatePlayer(Rt, humanInput(2), SPEED, dt);
+  else updatePlayer(Rt, robotInput(Rt, dt), AI_SPEED[level], dt);
+  separate(L, Rt);
+  updateBall(dt);
+  touchBall(L); touchBall(Rt);
+  updateCrystal(dt);
+  if (ball.x < GW - BR && ball.y > CB) { lastScorer = Rt; goal(Rt); }
+  else if (ball.x > W - GW + BR && ball.y > CB) { lastScorer = L; goal(L); }
+}
+let lastScorer = null;
+
+// ====== 10. DESSINER ======
+function circle(x, y, r, color) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fillStyle = color; ctx.fill(); }
+function cloud(x, y, s) {
+  ctx.fillStyle = '#ffffffcc';
+  for (const [a, b, r] of [[0,0,30],[30,-12,36],[64,0,28],[34,10,30]]) { ctx.beginPath(); ctx.arc(x + a*s, y + b*s, r*s, 0, Math.PI*2); ctx.fill(); }
+}
+function star(x, y, r, color) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI/2 + i*Math.PI/5, rr = i % 2 ? r*0.45 : r; ctx.lineTo(x + Math.cos(a)*rr, y + Math.sin(a)*rr); }
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+}
+function drawField() {
+  const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+  g.addColorStop(0, '#4c6ef5'); g.addColorStop(1, '#9775fa');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const now = performance.now() / 1000;
+  for (const [x, y, s] of clouds) cloud(((x + now*12*s) % (W + 200)) - 100, y, s);
+  for (let i = 0; i < 12; i++) star((i*137) % W, 20 + (i*53) % 120, 3, '#fff8');
+  // la pelouse
+  ctx.fillStyle = '#40c057'; ctx.fillRect(0, GROUND, W, H - GROUND);
+  for (let i = 0; i < 10; i += 2) { ctx.fillStyle = '#51cf66'; ctx.fillRect(i*W/10, GROUND, W/10, H - GROUND); }
+  ctx.fillStyle = '#2f9e44'; ctx.fillRect(0, GROUND, W, 5);
+  ctx.fillStyle = '#ffffffaa'; ctx.fillRect(W/2 - 2, GROUND, 4, 40);
+  // le nuage sous le terrain
+  ctx.fillStyle = '#fff';
+  for (let x = -20; x < W + 40; x += 55) { ctx.beginPath(); ctx.arc(x, H + 6, 34 + (x % 3)*4, 0, Math.PI*2); ctx.fill(); }
+}
+function drawNet(x0) {
+  ctx.fillStyle = '#ffffff22'; ctx.fillRect(x0, CB, GW, GROUND - CB);
+  ctx.strokeStyle = '#ffffff66'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let x = x0; x <= x0 + GW; x += 16) { ctx.moveTo(x, CB); ctx.lineTo(x, GROUND); }
+  for (let y = CB; y <= GROUND; y += 16) { ctx.moveTo(x0, y); ctx.lineTo(x0 + GW, y); }
+  ctx.stroke();
+}
+function drawPosts(x0, front) {
+  ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, CB); ctx.lineTo(x0 + GW, CB); ctx.moveTo(front, CB); ctx.lineTo(front, GROUND); ctx.stroke();
+  ctx.strokeStyle = '#fff6'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x0 + 4, CB - 2); ctx.lineTo(x0 + GW - 4, CB - 2); ctx.stroke();
+}
+function shadow(p) {
+  const k = clamp(1 - (REST_Y - p.y) / 300, 0.4, 1);
+  ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 4, 40*k, 8*k, 0, 0, Math.PI*2); ctx.fill();
+}
+function aura(p) {
+  if (!p.power) return;
+  const pulse = 1 + Math.sin(performance.now()/120) * 0.08;
+  const g = ctx.createRadialGradient(0, 0, R*0.6, 0, 0, (R + 22)*pulse);
+  g.addColorStop(0, '#74c0fc00'); g.addColorStop(0.7, '#74c0fc88'); g.addColorStop(1, '#74c0fc00');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, (R + 22)*pulse, 0, Math.PI*2); ctx.fill();
+}
+function drawShoe(p, main, stripe) {   // la chaussure à crampons
+  const f = footPos(p);
+  ctx.save(); ctx.translate(f.x, f.y); ctx.scale(p.dir, 1); ctx.rotate(-0.6 * f.s);
+  ctx.fillStyle = '#222';
+  for (const x of [-12, -2, 9]) ctx.fillRect(x, FR - 4, 5, 6);          // les crampons
+  ctx.fillStyle = main; ctx.beginPath(); ctx.ellipse(0, 0, 24, FR, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-24, 6, 48, 5);                   // semelle
+  ctx.strokeStyle = stripe; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(4, 4); ctx.moveTo(-2, -12); ctx.lineTo(12, 2); ctx.stroke();
+  ctx.restore();
+}
+function drawHero(p, c) {
+  shadow(p); drawShoe(p, c.shoe, c.stripe);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.dir, 1);
+  aura(p);
+  for (let i = 0; i < 6; i++) {                         // cheveux en pointes, vers l'arrière
+    const a = Math.PI*1.02 + i * 0.27;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a - 0.28)*(R - 6), Math.sin(a - 0.28)*(R - 6));
+    ctx.lineTo(Math.cos(a - 0.15)*(R + 24) - 8, Math.sin(a - 0.15)*(R + 24));
+    ctx.lineTo(Math.cos(a + 0.28)*(R - 6), Math.sin(a + 0.28)*(R - 6));
+    ctx.fillStyle = c.hair; ctx.fill();
+  }
+  circle(0, 0, R, '#ffd8a8');                           // visage
+  ctx.beginPath(); ctx.arc(0, 0, R, Math.PI*1.02, Math.PI*1.98); ctx.closePath(); ctx.fillStyle = c.hair; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI*2); ctx.clip();
+  ctx.fillStyle = c.band; ctx.fillRect(-R, -R*0.42, 2*R, 10);   // bandeau
+  ctx.restore();
+  ctx.fillStyle = c.band; ctx.beginPath(); ctx.moveTo(-R + 2, -R*0.36); ctx.lineTo(-R - 18, -R*0.6); ctx.lineTo(-R - 14, -R*0.2); ctx.fill();
+  circle(-6, 4, 7, '#f4b183');                          // oreille
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(12, -2, 7, 9, 0, 0, Math.PI*2); ctx.ellipse(29, -2, 6, 9, 0, 0, Math.PI*2); ctx.fill();
+  circle(14, -1, 4, '#222'); circle(31, -1, 3.6, '#222');
+  ctx.strokeStyle = '#5a3b00'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(6, -14); ctx.lineTo(18, -12); ctx.moveTo(24, -12); ctx.lineTo(34, -13); ctx.stroke();
+  ctx.beginPath(); ctx.arc(22, 14, 9, 0.2, Math.PI - 0.4); ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.stroke();
+  circle(6, 14, 5, '#ffa8a855');
+  ctx.restore();
+}
+function drawRobot(p) {
+  shadow(p); drawShoe(p, '#adb5bd', '#7950f2');
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.dir, 1);
+  aura(p);
+  ctx.strokeStyle = '#d0bfff'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(-4, -R + 4); ctx.lineTo(-10, -R - 18); ctx.stroke();
+  circle(-10, -R - 20, 7, '#ffd43b');                   // antenne
+  circle(0, 0, R, '#5f3dc4'); circle(0, 0, R - 6, '#7950f2');
+  ctx.fillStyle = '#212529'; ctx.beginPath(); ctx.roundRect(-2, -16, R - 2, 26, 12); ctx.fill(); // visière
+  circle(12, -3, 5.5, '#63e6be'); circle(26, -3, 5.5, '#63e6be');
+  ctx.strokeStyle = '#d0bfff'; ctx.lineWidth = 2.5; ctx.beginPath();
+  for (const x of [8, 15, 22]) { ctx.moveTo(x, 18); ctx.lineTo(x, 26); }
+  ctx.stroke();
+  cloud(-40, 26, 0.35);
+  ctx.restore();
+}
+function drawBall() {
+  if (ball.fire > 0) for (let i = 0; i < ball.trail.length; i++) {
+    const [x, y] = ball.trail[i]; circle(x, y, BR * (i + 1) / ball.trail.length, `rgba(116,192,252,${0.05*i})`);
+  }
+  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.rot);
+  if (ball.fire > 0) { ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 25; }
+  circle(0, 0, BR, '#fff'); ctx.shadowBlur = 0;
+  ctx.fillStyle = '#343a40';
+  const pent = (cx, cy, r) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI/2 + i*Math.PI*2/5; ctx.lineTo(cx + Math.cos(a)*r, cy + Math.sin(a)*r); } ctx.fill(); };
+  pent(0, 0, 7);
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI*2); ctx.clip();
+  for (let i = 0; i < 5; i++) { const a = -Math.PI/2 + i*Math.PI*2/5; pent(Math.cos(a)*BR, Math.sin(a)*BR, 7); }
+  ctx.restore();
+  ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, BR, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+}
+function drawCrystal() {
+  if (!crystal.on) return;
+  const y = crystal.y + Math.sin(performance.now()/300) * 6;
+  if (crystal.life < 2 && Math.floor(crystal.life*8) % 2) return;   // clignote avant de partir
+  const g = ctx.createRadialGradient(crystal.x - 5, y - 6, 2, crystal.x, y, 18);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#74c0fc'); g.addColorStop(1, '#1c7ed6');
+  ctx.shadowColor = '#a5d8ff'; ctx.shadowBlur = 20;
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(crystal.x, y, 16, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+  star(crystal.x, y + 2, 6, '#ffd43b');
+}
+function draw() {
+  drawField();
+  drawNet(0); drawNet(W - GW);
+  drawCrystal();
+  drawHero(L, { hair: '#1c7ed6', band: '#e03131', shoe: '#e03131', stripe: '#fff' });
+  if (mode === 2) drawHero(Rt, { hair: '#f08c00', band: '#1971c2', shoe: '#1971c2', stripe: '#ffd43b' });
+  else drawRobot(Rt);
+  drawBall();
+  drawPosts(0, GW); drawPosts(W - GW, W - GW);
+  for (const b of bits) { ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, 8, 8); }
+  ctx.textAlign = 'center';
+  for (const t of texts) { ctx.globalAlpha = clamp(t.t, 0, 1); ctx.font = '800 26px "Baloo 2", sans-serif'; ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y); }
+  ctx.globalAlpha = 1;
+  if (message) {
+    ctx.font = '800 80px "Baloo 2", sans-serif';
+    ctx.lineWidth = 10; ctx.strokeStyle = '#3b2a8a'; ctx.strokeText(message, W/2, 230);
+    ctx.fillStyle = '#ffd43b'; ctx.fillText(message, W/2, 230);
+  }
+}
+
+// ====== 11. LES SCORES, LE MENU, LA FIN ======
+function showScore() {
+  for (const [id, p] of [['ballsL', L], ['ballsR', Rt]]) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    for (let i = 0; i < WIN; i++) { const s = document.createElement('span'); s.className = 'ball' + (i < p.score ? ' on' : ''); box.appendChild(s); }
+  }
+}
+function start(m) {
+  mode = m; L.score = Rt.score = 0; L.power = Rt.power = false;
+  Object.assign(crystal, { on: false, wait: 8 }); ai.t = 0; bits.length = 0; texts.length = 0;
+  document.getElementById('nameR').textContent = m === 2 ? 'Joueur 2' : `Robo-Nuage (niv. ${level})`;
+  document.getElementById('help').textContent = m === 2
+    ? 'Nahil (à gauche) : Z saute, Q D bouge, S ou Espace tape · Joueur 2 (à droite) : flèches, ↓ ou Entrée tape'
+    : 'Flèches ou Z Q D pour bouger et sauter · Espace ou S pour taper · P pour pause';
+  for (const id of ['menu', 'pauseBox', 'endBox']) document.getElementById(id).hidden = true;
+  buildPads(); showScore(); kickoff(Math.random() < 0.5 ? -1 : 1);
+}
+function endGame(w) {
+  state = 'over'; message = ''; SAVE.clear();
+  const t = document.getElementById('endTitle'), p = document.getElementById('endText');
+  if (mode === 2) { t.textContent = (w === L ? 'Nahil' : 'Joueur 2') + ' gagne ! 🏆'; p.textContent = `${L.score} à ${Rt.score}. Une revanche ?`; }
+  else if (w === L) {
+    t.textContent = 'Tu as gagné ! 🏆';
+    p.textContent = level < 10 ? `${L.score} à ${Rt.score} contre Robo-Nuage niveau ${level}. Essaie le niveau ${level + 1} !` : `${L.score} à ${Rt.score}. Tu as battu le niveau 10, tu es un champion !`;
+  } else { t.textContent = 'Robo-Nuage gagne !'; p.textContent = `${L.score} à ${Rt.score}. Pas grave, réessaie ! Tu peux aussi choisir un niveau plus petit.`; }
+  document.getElementById('endBox').hidden = false;
+  beep(660, 0.15); setTimeout(() => beep(990, 0.25), 160);
+}
+function togglePause() {
+  if (state === 'play' || state === 'ready') { state = 'pause:' + state; document.getElementById('pauseBox').hidden = false; }
+  else if (state.startsWith('pause:')) { state = state.slice(6); document.getElementById('pauseBox').hidden = true; }
+}
+function toMenu() {
+  state = 'menu'; message = '';
+  for (const id of ['pauseBox', 'endBox']) document.getElementById(id).hidden = true;
+  document.getElementById('menu').hidden = false; showCont();
+}
+
+// ====== 12. LES SONS ======
+function beep(freq, dur) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(0.12, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+  o.start(); o.stop(audio.currentTime + dur);
+}
+function startAudio() { try { audio = audio || new AudioContext(); audio.resume(); } catch (e) { audio = null; } }
+
+// ====== 13. LES BOUTONS ======
+document.getElementById('play1').onclick = () => { startAudio(); SAVE.clear(); start(1); };
+document.getElementById('play2').onclick = () => { startAudio(); SAVE.clear(); start(2); };
+function showCont() {
+  const d = SAVE.get(), b = document.getElementById('cont'); b.hidden = !d;
+  if (d) b.textContent = 'Continuer le match (' + d.l + ' à ' + d.r + ')';
+}
+document.getElementById('cont').onclick = () => {
+  const d = SAVE.get(); if (!d) return; startAudio();
+  level = d.level || 1; document.querySelectorAll('#diff .btn').forEach(x => x.setAttribute('aria-pressed', +x.dataset.d === level));
+  start(d.mode); L.score = d.l; Rt.score = d.r; showScore();
+};
+SAVE.onFound(() => { if (!document.getElementById('menu').hidden) showCont(); });
+showCont();
+document.getElementById('again').onclick = () => start(mode);
+document.getElementById('resume').onclick = togglePause;
+document.getElementById('toMenu1').onclick = toMenu;
+document.getElementById('toMenu2').onclick = toMenu;
+document.getElementById('pauseBtn').onclick = togglePause;
+document.querySelectorAll('#diff .btn').forEach(b => b.onclick = () => {
+  level = +b.dataset.d;
+  document.querySelectorAll('#diff .btn').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+
+// ====== 14. LA BOUCLE DU JEU ======
+function resize() {
+  const box = document.getElementById('wrap').getBoundingClientRect();
+  scale = Math.max(0.1, Math.min((box.width - 8) / W, (box.height - 8) / H));
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
+  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+}
+addEventListener('resize', resize);
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(1/30, (now - last) / 1000); last = now;
+  if (!state.startsWith('pause')) {
+    const n = 2; for (let i = 0; i < n; i++) step(dt / n);   // 2 petits pas = moins de ballon qui traverse
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+showScore(); resize(); requestAnimationFrame(loop);
+if (document.fonts) document.fonts.ready.then(resize);
+}
+</script>
+</body>
+</html>

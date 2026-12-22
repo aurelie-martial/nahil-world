@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Parcours des nuages</title>
+<meta name="claude:search" content="Un parcours d'obstacles en 3D dans le ciel de Nahil World : le héros aux cheveux bleus en pointes court sur des plateformes de nuages, saute par-dessus les murs et les trous, monte sur des plateformes qui bougent et ramasse des pièces d'or jusqu'à l'arche d'arrivée. Trois niveaux, boules de cristal comme points de sauvegarde. Jouable au clavier (flèches ou ZQSD + espace) et avec des boutons tactiles. Genre plateforme 3D / obby.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: joyeux, gros boutons, mots simples pour un enfant de 10 ans.
+IDEA: un chemin de nuages flottants dans le ciel de Nahil World, avec des pièces et des boules de cristal.
+PICTURE: la scène 3D elle-même, plein écran, avec le héros vu de dos.
+COLOUR and TYPE: ciel bleu-violet, plateformes nuage lavande, murs dorés, dangers rouges, Baloo 2.
+LAYOUT: infos en haut, jeu plein écran, croix de direction à gauche et gros bouton Sauter à droite.
+*/
+:root{color-scheme:light dark;--gold:#ffd43b;--ink:#fff;--deep:#2b1d6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color:var(--ink);font:16px/1.4 "Baloo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none;
+  background:linear-gradient(180deg,#3b5bdb 0%,#6a4fd6 60%,#9b6cf0 100%);touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:3;pointer-events:none}
+.pill{background:#2b1d6bcc;border-radius:14px;padding:4px 12px;font-weight:800;font-size:16px;line-height:1.3;white-space:nowrap}
+.pill b{color:var(--gold)}
+.coin{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6bf,#ffd43b 45%,#e8a400);vertical-align:-2px;margin-right:3px}
+.sp{flex:1}
+.btn{font:700 16px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:6px 14px;min-height:44px;
+  background:#fff;color:#3b2a8a;cursor:pointer;box-shadow:0 4px 0 #0003;pointer-events:auto}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.gold{background:var(--gold);color:#5a3b00}
+.btn.big{font-size:22px;padding:10px 26px;min-width:220px}
+.btn[disabled]{opacity:.45;cursor:default}
+.toast{position:fixed;left:50%;top:22%;transform:translate(-50%,0);background:#fff;color:#3b2a8a;font-weight:800;font-size:22px;
+  padding:8px 20px;border-radius:18px;z-index:4;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;text-align:center;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,-8px)}
+.pad{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));z-index:3;display:none}
+.touch .pad{display:grid}.touch #jhelp{display:none}
+#dpad{left:14px;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:6px}
+#jpad{right:16px}
+.tb{width:64px;height:64px;border-radius:18px;border:0;background:#ffffffd0;color:#3b2a8a;font:800 28px "Baloo 2",sans-serif;
+  box-shadow:0 4px 0 #0004;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0}
+.tb.on{background:var(--gold);transform:translateY(2px);box-shadow:0 2px 0 #0004}
+.tb svg{width:32px;height:32px}
+#bF{grid-column:2;grid-row:1}#bL{grid-column:1;grid-row:2}#bB{grid-column:2;grid-row:2}#bR{grid-column:3;grid-row:2}
+#bJ{width:104px;height:104px;border-radius:50%;background:var(--gold);color:#5a3b00;font-size:22px}
+#bJ.on{background:#fff}
+.over{position:fixed;inset:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;background:#2b1d6bdd;text-align:center;padding:20px;z-index:6}
+.over[hidden]{display:none}
+.over h2{margin:0;font-size:44px;line-height:1.05;color:var(--gold);text-wrap:balance}
+.over p{margin:0;max-width:30em;font-size:17px}
+.levels{display:grid;gap:10px;width:min(360px,100%)}
+.lv{display:flex;align-items:center;gap:10px;text-align:left;width:100%;font-size:18px;padding:8px 14px}
+.lv .n{width:38px;height:38px;border-radius:50%;background:#3b2a8a;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:20px}
+.lv .t{flex:1;line-height:1.15}.lv small{display:block;font-size:13px;opacity:.8}
+.stars{display:flex;gap:2px;justify-content:center}
+.st{width:20px;height:20px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:#3b2a8a40}
+.st.on{background:#f59f00}
+.big .st{width:46px;height:46px;background:#ffffff40}.big .st.on{background:var(--gold)}
+.keys{font-size:14px;opacity:.9;max-width:28em}
+.keys kbd{background:#fff;color:#3b2a8a;border-radius:6px;padding:0 6px;font:700 13px "Baloo 2",sans-serif}
+.heroimg{width:84px;height:84px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#err{display:none}
+@media(max-width:600px){.over h2{font-size:34px}.pill{font-size:14px;padding:3px 9px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <span class="pill" id="hLv">Niveau 1</span>
+  <span class="pill"><i class="coin"></i><b id="hCoins">0</b> / <span id="hTot">0</span></span>
+  <span class="pill">⏱ <b id="hTime">0,0</b> s</span>
+  <span class="sp"></span>
+  <button class="btn" id="pauseB" aria-label="Pause">⏸ Pause</button>
+</div>
+<div class="toast" id="toast"></div>
+<div class="pill" id="jhelp" style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;pointer-events:none">Sauter : <b>Maj ⇧</b>, <b>Entrée</b> ou <b>Espace</b></div>
+
+<div class="pad" id="dpad">
+  <button class="tb" id="bF" data-k="f" aria-label="Avancer"><svg viewBox="0 0 24 24"><path d="M12 3 L21 14 H15 V21 H9 V14 H3 Z" fill="currentColor"/></svg></button>
+  <button class="tb" id="bL" data-k="l" aria-label="Tourner à gauche"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.3 5.7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" transform="scale(-1,1) translate(-24,0)"/><path d="M2 5 L9 6 L5 12 Z" fill="currentColor"/></svg></button>
+  <button class="tb" id="bB" data-k="b" aria-label="Reculer"><svg viewBox="0 0 24 24"><path d="M12 21 L21 10 H15 V3 H9 V10 H3 Z" fill="currentColor"/></svg></button>
+  <button class="tb" id="bR" data-k="r" aria-label="Tourner à droite"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.3 5.7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M22 5 L15 6 L19 12 Z" fill="currentColor"/></svg></button>
+</div>
+<div class="pad" id="jpad"><button class="tb" id="bJ" data-k="j">Sauter</button></div>
+
+<div class="over" id="menu">
+  <svg class="heroimg" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M10 30 L4 14 L18 22 L20 4 L30 18 L38 2 L42 18 L56 8 L50 26 L62 26 L52 34 Z" fill="#1c7ed6" stroke="#0b4f9c" stroke-width="2"/>
+    <circle cx="32" cy="38" r="18" fill="#ffd8b0"/>
+    <rect x="13" y="25" width="38" height="7" rx="3" fill="#e03131"/>
+    <circle cx="25" cy="39" r="3" fill="#222"/><circle cx="39" cy="39" r="3" fill="#222"/>
+    <path d="M24 47 Q32 54 40 47" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>
+  <h2>Parcours des nuages</h2>
+  <p>Saute de nuage en nuage, ramasse les pièces et touche les boules de cristal pour sauvegarder. Arrive jusqu'à l'arche dorée !</p>
+  <button class="btn big gold" id="cont" hidden>Continuer</button>
+  <div class="levels" id="levels"></div>
+  <p class="keys"><kbd>↑</kbd>/<kbd>Z</kbd> avancer · <kbd>↓</kbd>/<kbd>S</kbd> reculer · <kbd>←</kbd>/<kbd>Q</kbd> tourner à gauche · <kbd>→</kbd>/<kbd>D</kbd> tourner à droite</p>
+  <p class="keys" style="font-size:17px;font-weight:800;color:var(--gold)">Pour sauter : <kbd>Maj ⇧</kbd> (juste au-dessus des flèches), <kbd>Entrée</kbd> ou <kbd>Espace</kbd></p>
+  <p class="keys" id="err">Oups, ton appareil n'arrive pas à afficher la 3D. Essaie avec un autre navigateur.</p>
+</div>
+
+<div class="over" id="pause" hidden>
+  <h2>Pause</h2>
+  <div class="row">
+    <button class="btn big gold" id="resume">Continuer</button>
+    <button class="btn big" id="restart">Recommencer</button>
+    <button class="btn big" id="toMenu">Choisir un niveau</button>
+  </div>
+</div>
+
+<div class="over" id="done" hidden>
+  <h2 id="dT">Bravo !</h2>
+  <div class="stars big" id="dStars"></div>
+  <p id="dP"></p>
+  <p id="dRec" style="color:var(--gold);font-weight:800"></p>
+  <div class="row">
+    <button class="btn big gold" id="next">Niveau suivant</button>
+    <button class="btn big" id="again">Rejouer</button>
+    <button class="btn big" id="dMenu">Choisir un niveau</button>
+  </div>
+</div>
+
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const touchy=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+if(touchy)document.body.classList.add('touch');
+
+/* ---------- Niveaux ---------- */
+// P(x,z,largeur,profondeur,hauteurDuDessus,{mx|my|mz:amplitude,sp:vitesse})
+// W mur(x,z,l,p,dessus,hauteur)  D danger qui glisse(x,z,dessus,amplitude,vitesse,décalage)
+// C pièce(x,dessus,z)  K boule de cristal(x,z,dessus)  F arrivée(x,z,dessus)
+const LEVELS=[
+ {name:'Les premiers nuages',par:30,build(){
+  P(0,0,6,8);C(0,0,-2);C(0,0,-3.5);
+  P(0,-9,4,7);W(0,-9,4,.6,0,.8);C(0,1.2,-9);C(-1,0,-11.5);
+  P(0,-16,3,4);C(0,0,-16);
+  P(0,-21,3,4,1);C(0,1,-20);K(0,-22,1);
+  P(4,-24.5,11,3,1);C(3,1,-24.5);C(5,1,-24.5);C(7,1,-24.5);
+  P(8,-31,3,6,1);W(8,-31,3,.6,1,.9);C(8,2.3,-31);C(8,1,-33);
+  P(8,-38,4,4,.5);F(8,-38.5,.5);
+ }},
+ {name:'Les nuages qui bougent',par:50,build(){
+  P(0,0,6,6);C(0,0,-1.5);
+  P(0,-7,3,3);C(0,0,-7);
+  P(0,-12,3.5,3,0,{mx:2.5,sp:.8});C(0,.4,-12,true);
+  P(0,-17,4,4);K(0,-17.5,0);
+  P(0,-21,3,2,.8);P(0,-23.5,3,2,1.6);P(0,-26,3,2,2.4);C(0,.8,-21);C(0,1.6,-23.5);C(0,2.4,-26);
+  P(0,-30,3,3,2.4,{my:1.5,sp:1});
+  P(-5,-30,3,3,2.4);C(-5,2.4,-30);
+  P(-5,-36,3,5,2.4);D(-5,-36,2.4,1.1,1.4,0);C(-5,2.4,-34.5);C(-5,2.4,-37.5);
+  P(-5,-42,5,4,2.4);F(-5,-42.5,2.4);
+ }},
+ {name:'Le défi du champion',par:70,build(){
+  P(0,0,5,5);
+  P(0,-5,1.8,1.8);C(0,0,-5);P(1.5,-8.5,1.8,1.8,.5);C(1.5,.5,-8.5);P(-.5,-12,1.8,1.8,1);C(-.5,1,-12);
+  P(0,-16,3,3,1);K(0,-16.5,1);
+  P(0,-22,5,6,1);P(1.5,-21,1.2,1.2,2);W(0,-23,5,.6,1,2.2);C(1.5,2,-21);C(0,1,-24.3);
+  P(0,-28.5,3,2.5,1,{mx:2,sp:.9});C(0,1.4,-28.5,true);
+  P(0,-35,3,2.5,1,{mz:2,sp:.8});C(0,1.4,-35,true);
+  P(0,-42,4,4,1);K(0,-42,1);
+  P(0,-50,4,8,1);D(0,-48,1,1.3,1.6,0);D(0,-52,1,1.3,1.6,Math.PI);C(-1.4,1,-50);C(1.4,1,-50);
+  P(0,-58,6,5,1.5);C(-2,1.5,-57);C(2,1.5,-57);F(0,-58.8,1.5);
+ }}
+];
+
+/* ---------- Sauvegarde ---------- */
+let save={open:1,best:{}};
+try{const s=JSON.parse(localStorage.getItem('nw-parcours')||'null');if(s&&s.best)save=s}catch(e){}
+const store=()=>{try{localStorage.setItem('nw-parcours',JSON.stringify(save))}catch(e){}};
+const fmt=t=>t.toFixed(1).replace('.',',');
+
+function drawLevels(){
+  $('levels').innerHTML=LEVELS.map((L,i)=>{const n=i+1,b=save.best[n],lock=n>save.open;
+    const st=[0,1,2].map(k=>`<i class="st${b&&b.stars>k?' on':''}"></i>`).join('');
+    return `<button class="btn lv${lock?'':' gold'}" data-lv="${i}" ${lock?'disabled':''}><span class="n">${lock?'🔒':n}</span>
+     <span class="t">${L.name}<small>${lock?'Finis le niveau d\'avant':b?'Record : '+fmt(b.t)+' s':'Pas encore joué'}</small></span>
+     <span class="stars">${st}</span></button>`}).join('');
+}
+$('levels').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b&&!b.disabled)startLevel(+b.dataset.lv)});
+drawLevels();
+
+/* ---------- Son ---------- */
+let ac=null;
+function beep(f,d,type='sine',v=.12,slide=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+
+/* ---------- 3D ---------- */
+if(!window.THREE){$('err').style.display='block';return}
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:$('cv'),antialias:true,alpha:true})}catch(e){$('err').style.display='block';return}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const SM=o=>new THREE.MeshStandardMaterial(Object.assign({roughness:.82,metalness:0},o));
+scene.fog=new THREE.Fog(0x7a5fe0,35,90);
+const cam=new THREE.PerspectiveCamera(60,1,.1,200);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6a4fd6,.62));
+const sun=new THREE.DirectionalLight(0xfff1d6,.75);sun.position.set(6,12,4);scene.add(sun);
+/* Réalisme : vraies ombres douces qui suivent le héros */
+const NWR_mob=matchMedia('(pointer:coarse)').matches;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+sun.intensity=1.05;sun.castShadow=true;sun.shadow.mapSize.set(NWR_mob?1024:2048,NWR_mob?1024:2048);
+{const c=sun.shadow.camera;c.left=-24;c.right=24;c.top=24;c.bottom=-24;c.near=1;c.far=90}
+sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;scene.add(sun.target);
+const NWR_off=sun.position.clone().normalize().multiplyScalar(34);let NWR_n=0;
+function NWR_update(x,y,z){sun.position.set(x+NWR_off.x,y+NWR_off.y,z+NWR_off.z);sun.target.position.set(x,y,z);
+  if((NWR_n++)%40===0)scene.traverse(o=>{if(!o.isMesh||o.userData.nwr)return;o.userData.nwr=1;
+    const m=Array.isArray(o.material)?o.material[0]:o.material;if(!m||m.isMeshBasicMaterial||m.transparent)return;
+    o.receiveShadow=true;if(!/Plane|Circle/.test(o.geometry.type))o.castShadow=true})}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?72:60;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+const lam=c=>SM({color:c});
+const M={cloudTop:lam(0xf6f2ff),cloudSide:lam(0xb9a8ff),moveTop:lam(0xd0ebff),moveSide:lam(0x74c0fc),
+  wallTop:lam(0xffe08a),wallSide:lam(0xf5b82e),dTop:lam(0xff6b6b),dSide:lam(0xe03131),gold:SM({color:0xffc928,emissive:0x664400}),
+  white:lam(0xffffff),edge:new THREE.LineBasicMaterial({color:0xffd43b})};
+const boxGeo=new THREE.BoxGeometry(1,1,1),edgeGeo=new THREE.EdgesGeometry(boxGeo);
+
+// Nuages décoratifs (toujours là)
+const deco=new THREE.Group();scene.add(deco);
+{let s=7;const rnd=()=>(s=(s*9301+49297)%233280)/233280;
+ for(let i=0;i<34;i++){const g=new THREE.Group(),n=3+Math.floor(rnd()*3);
+  for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(1.2+rnd()*1.4,12,10),M.white);m.position.set(k*1.6-n*.8,rnd()*.6,rnd()*1.2);g.add(m)}
+  const side=rnd()<.5?-1:1;g.position.set(side*(10+rnd()*22),-8+rnd()*14,10-rnd()*90);g.scale.setScalar(.8+rnd());deco.add(g)}}
+
+// Texture étoile pour le t-shirt et la bannière
+function tex(draw,w=128,h=128){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return new THREE.CanvasTexture(c)}
+function star(g,cx,cy,r){g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;g.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}g.closePath();g.fill()}
+const shirtTex=tex((g,w,h)=>{g.fillStyle='#e03131';g.fillRect(0,0,w,h);g.fillStyle='#ffd43b';star(g,w/2,h/2,40)});
+const bannerTex=tex((g,w,h)=>{g.fillStyle='#ffd43b';g.fillRect(0,0,w,h);g.fillStyle='#3b2a8a';g.font='800 46px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('ARRIVÉE',w/2,h/2+4)},256,64);
+
+/* ---------- Le héros ---------- */
+function makeHero(){
+  const h=new THREE.Group(),skin=lam(0xffd3a8),red=lam(0xe03131),blue=lam(0x1c7ed6),pants=lam(0x2b3a8f),black=lam(0x222222);
+  const mk=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);return m};
+  const limb=(x,y,len,mat,w)=>{const p=new THREE.Group();p.position.set(x,y,0);const m=mk(new THREE.BoxGeometry(w,len,w),mat,0,-len/2,0);p.add(m);h.add(p);return p};
+  h.legL=limb(-.14,.72,.72,pants,.24);h.legR=limb(.14,.72,.72,pants,.24);
+  h.legL.add(mk(new THREE.BoxGeometry(.26,.12,.34),red,0,-.68,-.04));h.legR.add(mk(new THREE.BoxGeometry(.26,.12,.34),red,0,-.68,-.04));
+  const shirt=SM({map:shirtTex});
+  h.add(mk(new THREE.BoxGeometry(.62,.62,.36),[red,red,red,red,shirt,shirt],0,1.02,0));
+  h.armL=limb(-.42,1.3,.6,red,.2);h.armR=limb(.42,1.3,.6,red,.2);
+  h.armL.add(mk(new THREE.SphereGeometry(.12,8,8),skin,0,-.62,0));h.armR.add(mk(new THREE.SphereGeometry(.12,8,8),skin,0,-.62,0));
+  const head=new THREE.Group();head.position.y=1.62;h.add(head);
+  head.add(mk(new THREE.SphereGeometry(.3,16,14),skin,0,0,0));
+  const band=mk(new THREE.CylinderGeometry(.31,.31,.09,18),red,0,.09,0);head.add(band);
+  head.add(mk(new THREE.SphereGeometry(.045,8,8),black,-.1,0,-.27));head.add(mk(new THREE.SphereGeometry(.045,8,8),black,.1,0,-.27));
+  // cheveux en pointes
+  const hairG=new THREE.ConeGeometry(.12,.42,6);
+  [[0,.42,0,0,0],[-.16,.36,.04,.5,0],[.16,.36,.04,-.5,0],[0,.36,.18,0,-.7],[-.16,.3,.16,.5,-.6],[.16,.3,.16,-.5,-.6],[-.24,.22,0,1.1,0],[.24,.22,0,-1.1,0],[0,.32,-.12,0,.5],[0,.18,.28,0,-1.2]]
+   .forEach(([x,y,z,rz,rx])=>{const c=mk(hairG,blue,x,y,z);c.rotation.set(rx,0,rz);head.add(c)});
+  head.add(mk(new THREE.SphereGeometry(.29,14,10,0,Math.PI*2,0,Math.PI/2.2),blue,0,.06,.02));
+  h.head=head;return h}
+const hero=makeHero();scene.add(hero);
+const blob=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x1b1040,transparent:true,opacity:.16,depthWrite:false}));
+blob.rotation.x=-Math.PI/2;scene.add(blob);
+
+/* ---------- Construction du niveau ---------- */
+let world=null,solids=[],dangers=[],coins=[],checks=[],finish=null,spawn={x:0,y:0,z:2,yaw:0};
+function addBox(x,y,z,w,h,d,top,side,edges){
+  const m=new THREE.Mesh(boxGeo,[side,side,top,side,side,side]);m.scale.set(w,h,d);m.position.set(x,y,z);world.add(m);
+  if(edges){const e=new THREE.LineSegments(edgeGeo,M.edge);m.add(e)}
+  return {x,y,z,hx:w/2,hy:h/2,hz:d/2,mesh:m,bx:x,by:y,bz:z,dx:0,dy:0,dz:0}}
+function P(x,z,w,d,top=0,mv){const mov=!!mv;const b=addBox(x,top-.5,z,w,1,d,mov?M.moveTop:M.cloudTop,mov?M.moveSide:M.cloudSide,true);b.mv=mv;solids.push(b);return b}
+function W(x,z,w,d,top,h){solids.push(addBox(x,top+h/2,z,w,h,d,M.wallTop,M.wallSide,false))}
+function D(x,z,top,amp,sp,ph){const b=addBox(x,top+.5,z,.9,1,.6,M.dTop,M.dSide,false);b.mv={mx:amp,sp,ph};dangers.push(b)}
+function C(x,top,z,onMover){const m=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.08,20),M.gold);m.rotation.x=Math.PI/2;
+  const g=new THREE.Group();g.add(m);g.position.set(x,top+.8,z);world.add(g);coins.push({g,got:false,follow:onMover?solids[solids.length-1]:null,ox:0,oy:.8+(onMover?0:0),oz:0})}
+function K(x,z,top){const g=new THREE.Group();g.position.set(x,top,z);
+  const pil=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,.6,10),M.wallSide);pil.position.y=.3;g.add(pil);
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(.38,20,16),new THREE.MeshPhongMaterial({color:0x4dabf7,emissive:0x0b4f9c,shininess:90,transparent:true,opacity:.92}));
+  orb.position.y=1;g.add(orb);world.add(g);checks.push({x,z,top,g,orb,on:false})}
+function F(x,z,top){const g=new THREE.Group();g.position.set(x,top,z);
+  [-1.6,1.6].forEach(px=>{const p=new THREE.Mesh(boxGeo,M.gold);p.scale.set(.35,3,.35);p.position.set(px,1.5,0);g.add(p)});
+  const bar=new THREE.Mesh(boxGeo,[M.gold,M.gold,M.gold,M.gold,new THREE.MeshBasicMaterial({map:bannerTex}),new THREE.MeshBasicMaterial({map:bannerTex})]);
+  bar.scale.set(3.6,.8,.3);bar.position.y=3.2;g.add(bar);world.add(g);finish={x,z,top}}
+
+/* ---------- État du jeu ---------- */
+const p={x:0,y:0,z:0,vx:0,vz:0,vy:0,yaw:0,ground:null,coy:0,buf:0,walk:0};
+const R=.35,H=1.75,G=26,JUMP=10,SPEED=5.6,BACK=3.6,TURN=2.7;
+const SAVE=NWP('parcours');
+let lvl=0,state='menu',time=0,got=0,falls=0,camYaw=0,t0=0,chk=null;
+
+function startLevel(i){
+  lvl=i;if(world)scene.remove(world);world=new THREE.Group();scene.add(world);
+  solids=[];dangers=[];coins=[];checks=[];finish=null;LEVELS[i].build();
+  spawn={x:solids[0].x,y:0,z:solids[0].z+1.5,yaw:0};chk=null;
+  time=0;got=0;falls=0;t0=0;respawn(true);
+  $('hLv').textContent='Niveau '+(i+1);$('hTot').textContent=coins.length;$('hCoins').textContent=0;
+  ['menu','pause','done'].forEach(o=>$(o).hidden=true);state='play';keys.clear();toast('C\'est parti ! 🚀');
+}
+function respawn(first){const s=chk||spawn;p.x=s.x;p.y=s.y+.05;p.z=s.z;p.yaw=s.yaw;camYaw=s.yaw;p.vx=p.vz=p.vy=0;p.ground=null;
+  if(!first){falls++;toast(['Oups ! On réessaie 💪','Pas grave, recommence !','Presque ! Encore une fois'][falls%3]);beep(300,.35,'triangle',.12,.4)}}
+
+let toastT=0;function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1400)}
+
+/* ---------- Commandes ---------- */
+const keys=new Set();
+const KMAP={ArrowUp:'f',KeyW:'f',KeyZ:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',KeyQ:'l',ArrowRight:'r',KeyD:'r',Space:'j',ShiftRight:'j',ShiftLeft:'j',Enter:'j',NumpadEnter:'j',ControlRight:'j',Numpad0:'j'};
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='KeyP'){if(state==='play')pause();else if(state==='pause')resume();return}
+  const k=KMAP[e.code];if(!k||state!=='play')return;e.preventDefault();if(k==='j'&&!keys.has('j'))p.buf=.15;keys.add(k)});
+addEventListener('keyup',e=>{const k=KMAP[e.code];if(k)keys.delete(k)});
+addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('.tb').forEach(b=>{const k=b.dataset.k;
+  const on=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}if(k==='j')p.buf=.15;keys.add(k);b.classList.add('on')};
+  const off=()=>{keys.delete(k);b.classList.remove('on')};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault())});
+
+function pause(){state='pause';$('pause').hidden=false;keys.clear()}
+function resume(){state='play';$('pause').hidden=true}
+$('pauseB').onclick=()=>state==='play'?pause():state==='pause'&&resume();
+$('resume').onclick=resume;$('restart').onclick=()=>startLevel(lvl);
+const toMenu=()=>{state='menu';drawLevels();showCont();['pause','done'].forEach(o=>$(o).hidden=true);$('menu').hidden=false};
+$('toMenu').onclick=toMenu;$('dMenu').onclick=toMenu;$('again').onclick=()=>startLevel(lvl);
+$('next').onclick=()=>startLevel(Math.min(lvl+1,LEVELS.length-1));
+const keep=()=>{if(state==='play'||state==='pause')SAVE.set({lvl,time,got,falls,chk,coins:coins.map(c=>!!c.got),checks:checks.map(k=>!!k.on)})};
+setInterval(keep,2000);addEventListener('pagehide',keep);document.addEventListener('visibilitychange',()=>{if(document.hidden)keep()});
+function showCont(){if(state!=='menu')return;const d=SAVE.get();$('cont').hidden=!d;if(d)$('cont').textContent='Continuer le niveau '+(d.lvl+1)+' ('+d.got+' pièces)'}
+$('cont').onclick=()=>{const d=SAVE.get();if(!d||!LEVELS[d.lvl])return;startLevel(d.lvl);
+  coins.forEach((c,i)=>{if(d.coins[i]){c.got=true;c.g.visible=false}});
+  checks.forEach((k,i)=>{if(d.checks[i]){k.on=true;k.orb.material.emissive.setHex(0x74c0fc)}});
+  chk=d.chk;time=d.time;got=d.got;falls=d.falls;$('hCoins').textContent=got;respawn(true);toast('On continue ! 💪')};
+SAVE.onFound(showCont);showCont();
+
+/* ---------- Physique ---------- */
+function moveSolids(t){for(const b of [...solids,...dangers]){const m=b.mv;if(!m){b.dx=b.dy=b.dz=0;continue}
+  const s=Math.sin(t*m.sp+(m.ph||0)),nx=b.bx+(m.mx||0)*s,ny=b.by+(m.my||0)*s,nz=b.bz+(m.mz||0)*s;
+  b.dx=nx-b.x;b.dy=ny-b.y;b.dz=nz-b.z;b.x=nx;b.y=ny;b.z=nz;b.mesh.position.set(nx,ny,nz)}}
+
+function collide(prevY){p.ground=null;
+  for(const b of solids){
+    const ox=R+b.hx-Math.abs(p.x-b.x);if(ox<=0)continue;const oz=R+b.hz-Math.abs(p.z-b.z);if(oz<=0)continue;
+    const top=b.y+b.hy,bot=b.y-b.hy;if(p.y>=top||p.y+H<=bot)continue;
+    if(prevY>=top-.08&&p.vy<=0){p.y=top;p.vy=0;p.ground=b}
+    else if(prevY+H<=bot+.08){p.y=bot-H;if(p.vy>0)p.vy=0}
+    else if(top-p.y<.3&&p.vy<=0){p.y=top;p.vy=0;p.ground=b}
+    else if(ox<oz)p.x+=Math.sign(p.x-b.x||1)*ox;else p.z+=Math.sign(p.z-b.z||1)*oz}}
+
+function groundBelow(){let best=-99;for(const b of solids){if(Math.abs(p.x-b.x)<b.hx&&Math.abs(p.z-b.z)<b.hz){const t=b.y+b.hy;if(t<=p.y+.05&&t>best)best=t}}return best}
+
+function step(dt){
+  time+=dt;t0+=dt;$('hTime').textContent=fmt(time);
+  const before=p.ground;moveSolids(t0);
+  if(before){p.x+=before.dx;p.y+=before.dy;p.z+=before.dz}
+  if(keys.has('l'))p.yaw+=TURN*dt;if(keys.has('r'))p.yaw-=TURN*dt;
+  const fw=(keys.has('f')?SPEED:0)-(keys.has('b')?BACK:0),fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+  const a=Math.min(1,dt*(p.ground?14:5));p.vx+=(fx*fw-p.vx)*a;p.vz+=(fz*fw-p.vz)*a;
+  p.coy=p.ground?.12:p.coy-dt;p.buf-=dt;
+  if(p.buf>0&&p.coy>0){p.vy=JUMP;p.coy=0;p.buf=0;p.ground=null;beep(520,.15,'square',.06,1.8)}
+  if(!keys.has('j')&&p.vy>3)p.vy-=G*dt*1.2; // petit saut si on lâche vite
+  const n=3,h=dt/n;
+  for(let i=0;i<n;i++){const py=p.y;p.vy-=G*h;p.x+=p.vx*h;p.z+=p.vz*h;p.y+=p.vy*h;collide(py)}
+  // dangers
+  for(const d of dangers){if(Math.abs(p.x-d.x)<R+d.hx-.08&&Math.abs(p.z-d.z)<R+d.hz-.08&&p.y<d.y+d.hy-.05&&p.y+H>d.y-d.hy){respawn();return}}
+  if(p.y<-14){respawn();return}
+  // pièces
+  for(const c of coins){if(c.got)continue;const w=c.g.position;if(Math.hypot(p.x-w.x,p.z-w.z)<.8&&p.y<w.y+.6&&p.y+H>w.y-.4){c.got=true;c.g.visible=false;got++;$('hCoins').textContent=got;beep(880,.12,'sine',.12,1.5);setTimeout(()=>beep(1320,.12,'sine',.1),70)}}
+  // boules de cristal
+  for(const k of checks){if(!k.on&&Math.hypot(p.x-k.x,p.z-k.z)<1.1&&Math.abs(p.y-k.top)<1.5){k.on=true;chk={x:k.x,y:k.top,z:k.z+.9,yaw:p.yaw};
+    k.orb.material.emissive.setHex(0x74c0fc);toast('💎 Sauvegarde ! Tu repars d\'ici');beep(660,.3,'sine',.1,2)}}
+  // arrivée
+  if(finish&&Math.abs(p.x-finish.x)<1.6&&Math.abs(p.z-finish.z)<.8&&Math.abs(p.y-finish.top)<1)win();
+}
+
+function win(){state='done';SAVE.clear();keys.clear();
+  const L=LEVELS[lvl],n=lvl+1;try{NWF.submit(Math.round(time*10)/10,'n'+n)}catch(e){}const stars=1+(got===coins.length?1:0)+(time<=L.par?1:0);
+  const prev=save.best[n];let rec='';
+  if(!prev||time<prev.t){rec=prev?'🏆 Nouveau record !':'';save.best[n]={t:time,stars:Math.max(stars,prev?prev.stars:0)}}
+  else if(stars>prev.stars)save.best[n].stars=stars;
+  save.open=Math.max(save.open,Math.min(n+1,LEVELS.length));store();
+  $('dT').textContent=n===LEVELS.length?'Champion ! 🏆':'Bravo ! 🎉';
+  $('dStars').innerHTML=[0,1,2].map(k=>`<i class="st${stars>k?' on':''}"></i>`).join('');
+  $('dP').textContent=`Temps : ${fmt(time)} s · Pièces : ${got} / ${coins.length} · Chutes : ${falls}`+(stars<3?(got<coins.length?' · Astuce : ramasse toutes les pièces pour une étoile !':` · Astuce : finis en moins de ${L.par} s pour une étoile !`):'');
+  $('dRec').textContent=rec;$('next').hidden=n>=LEVELS.length;$('done').hidden=false;
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.1),i*120))}
+
+/* ---------- Boucle ---------- */
+let last=performance.now(),anim=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;anim+=dt;
+  if(state==='play')step(dt);
+  // héros
+  hero.position.set(p.x,p.y,p.z);hero.rotation.y=p.yaw;
+  const sp=Math.hypot(p.vx,p.vz);if(p.ground&&sp>.5)p.walk+=dt*sp*2.2;else p.walk*=.85;
+  const sw=Math.sin(p.walk)*Math.min(1,sp/3)*.8,air=!p.ground&&state==='play';
+  hero.legL.rotation.x=air?-.5:sw;hero.legR.rotation.x=air?.3:-sw;hero.armL.rotation.x=air?-2.4:-sw;hero.armR.rotation.x=air?-2.4:sw;
+  hero.head.position.y=1.62+(p.ground?Math.abs(Math.sin(p.walk))*.03:0);
+  const gb=groundBelow();blob.visible=gb>-50;blob.position.set(p.x,gb+.02,p.z);blob.scale.setScalar(Math.max(.4,1-(p.y-gb)*.12));
+  // décor animé
+  for(const c of coins){c.g.rotation.y=anim*3;if(c.follow){c.g.position.x=c.follow.x;c.g.position.z=c.follow.z;c.g.position.y=c.follow.y+c.follow.hy+.8}}
+  for(const k of checks){k.orb.position.y=1+Math.sin(anim*2)*.08;k.orb.rotation.y=anim}
+  deco.position.x=Math.sin(anim*.05)*2;
+  // caméra derrière le héros
+  let dy=p.yaw-camYaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));camYaw+=dy*Math.min(1,dt*4);
+  const want=new THREE.Vector3(p.x+Math.sin(camYaw)*7,p.y+4.3,p.z+Math.cos(camYaw)*7);
+  if(state==='menu')want.set(p.x+Math.sin(anim*.3)*6,p.y+3,p.z+Math.cos(anim*.3)*6);
+  cam.position.lerp(want,Math.min(1,dt*6));cam.lookAt(p.x-Math.sin(camYaw)*3,p.y+1,p.z-Math.cos(camYaw)*3);
+  NWR_update(p.x,p.y,p.z);renderer.render(scene,cam)}
+// petit aperçu derrière le menu
+world=new THREE.Group();scene.add(world);LEVELS[0].build();p.z=1.5;
+requestAnimationFrame(frame);
+})();
+</script>
+<script>window.NWF_CFG={game:'parcours',pill:'top:64px',lower:true,fmt:v=>v.toFixed(1).replace('.',',')+' s',boards:{n1:'Niveau 1',n2:'Niveau 2',n3:'Niveau 3'}}</script>
+<script>
+/* Nahil World : profils famille (prénom seul) + classement famille.
+   Données : base de l'artefact, collection "famille" (lecture/écriture réservées au propriétaire et aux éditeurs).
+   Sans base (pas connecté) : sauvegarde sur cet appareil seulement. */
+(function(){
+  const CFG = window.NWF_CFG || {};
+  const GAME = CFG.game || 'jeu';
+  const LOWER = !!CFG.lower;            // true = plus petit c'est mieux (temps)
+  const FMT = CFG.fmt || (v => String(v));
+  const BOARDS = CFG.boards || {main: ''};
+  const LS_ME = 'nwf-joueur', LS_DATA = 'nwf-data-' + GAME;
+  const $ = s => document.getElementById(s);
+
+  /* ---------- prénoms ---------- */
+  function cleanName(s){
+    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
+    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+  }
+  function keyOf(name){
+    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+  }
+  const better = (a, b) => b == null || (LOWER ? a < b : a > b);
+
+  /* ---------- stockage ---------- */
+  let db = null, mode = 'wait';
+  const ready = new Promise(res => {
+    let done = false;
+    const fin = d => { if (done) return; done = true; db = d || null; mode = db ? 'db' : 'local'; res(); };
+    setTimeout(() => fin(null), 10000);
+    const t0 = Date.now();
+    (function tryUse(){
+      if (window.claude && typeof window.claude.use === 'function'){
+        Promise.resolve(window.claude.use('db')).then(fin, () => fin(null));
+      } else if (Date.now() - t0 < 3000) setTimeout(tryUse, 150);
+      else fin(null);
+    })();
+  });
+  function localAll(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || '{}') || {}; } catch(e){ return {}; } }
+  function localPut(o){ try { localStorage.setItem(LS_DATA, JSON.stringify(o)); } catch(e){} }
+
+  // lit tous les scores : [{prenom, board, best}]
+  async function loadAll(){
+    await ready;
+    if (mode === 'db'){
+      try {
+        const q = await db.collection('famille').where('game', '==', GAME).get();
+        return q.docs.map(d => d.data()).filter(r => r && typeof r.best === 'number' && r.prenom);
+      } catch(e){ console.warn('classement famille illisible', e); return null; }
+    }
+    return Object.values(localAll());
+  }
+  async function loadPlayers(){
+    await ready;
+    const set = new Map();
+    if (mode === 'db'){
+      try { (await db.collection('joueurs').get()).docs.forEach(d => { const p = d.data(); if (p && p.prenom) set.set(keyOf(p.prenom), cleanName(p.prenom)); }); }
+      catch(e){}
+    }
+    const all = await loadAll(); (all || []).forEach(r => set.set(keyOf(r.prenom), cleanName(r.prenom)));
+    try { JSON.parse(localStorage.getItem('nwf-joueurs') || '[]').forEach(p => set.set(keyOf(p), cleanName(p))); } catch(e){}
+    return [...set.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function addPlayer(name){
+    try { const l = JSON.parse(localStorage.getItem('nwf-joueurs') || '[]'); if (!l.includes(name)){ l.push(name); localStorage.setItem('nwf-joueurs', JSON.stringify(l)); } } catch(e){}
+    await ready;
+    if (mode === 'db'){
+      try { const ref = db.collection('joueurs').doc(keyOf(name)); const s = await ref.get(); if (!s.exists) await ref.set({prenom: name}); } catch(e){}
+    }
+  }
+  // enregistre un score pour un prénom ; renvoie {record, ancien}
+  async function save(name, score, board){
+    const id = GAME + '__' + board + '__' + keyOf(name);
+    await ready;
+    if (mode === 'db'){
+      const ref = db.collection('famille').doc(id);
+      let prev = null;
+      try { const s = await ref.get(); if (s.exists) prev = s.data().best; } catch(e){}
+      if (!better(score, prev)) return {record: false, ancien: prev};
+      try { await ref.set({game: GAME, board, prenom: name, best: score, at: Date.now()}); }
+      catch(e){ console.warn('score non sauvegardé', e); }
+      return {record: true, ancien: prev};
+    }
+    const all = localAll(), prev = all[id] ? all[id].best : null;
+    if (!better(score, prev)) return {record: false, ancien: prev};
+    all[id] = {game: GAME, board, prenom: name, best: score, at: Date.now()}; localPut(all);
+    return {record: true, ancien: prev};
+  }
+
+  /* ---------- interface ---------- */
+  const css = `
+#nwf-pill{position:fixed;top:50px;right:8px;z-index:9999;opacity:.92;font:700 13px/1 system-ui,sans-serif;background:rgba(20,16,60,.85);color:#fff;border:2px solid #ffd84a;border-radius:999px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nwf-pill:focus-visible{outline:3px solid #fff}
+#nwf-bg{position:fixed;inset:0;z-index:10000;background:rgba(10,8,40,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#nwf-bg[hidden]{display:none}
+#nwf-box{background:#fff;color:#22205a;border-radius:18px;max-width:380px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:16px/1.35 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#nwf-box h2{margin:0 0 8px;font-size:20px}
+#nwf-box h3{margin:16px 0 6px;font-size:17px}
+#nwf-box .nwf-chips{display:flex;flex-wrap:wrap;gap:8px}
+#nwf-box button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:#ece9ff;color:#22205a}
+#nwf-box button.on{background:#5b4bff;color:#fff}
+#nwf-box .go{background:#ffd84a}
+#nwf-box input{font:inherit;padding:9px 10px;border:2px solid #c9c3ff;border-radius:12px;width:10em}
+#nwf-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nwf-box .small{font-size:13px;color:#5a5890;margin:6px 0 0}
+#nwf-box .err{color:#c0262d;font-size:14px;min-height:1em;margin:4px 0 0}
+#nwf-box ol{margin:0;padding-left:26px}
+#nwf-box li{padding:3px 0}
+#nwf-box li span{float:right;font-weight:700}
+#nwf-box li.none{list-style:none;margin-left:-26px}
+#nwf-box li.me{color:#5b4bff;font-weight:700}
+#nwf-box .close{float:right;background:none;font-size:22px;padding:0 4px}
+#nwf-toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:10001;background:#ffd84a;color:#22205a;font:700 16px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+#nwf-toast[hidden]{display:none}`;
+  let me = '', pending = null, lastBoard = Object.keys(BOARDS)[0];
+  try { me = cleanName(localStorage.getItem(LS_ME)); } catch(e){}
+  // Prénom envoyé par le menu Nahil World dans le lien (#j + 4 chiffres hexa par lettre) ; sinon, dernier joueur gardé dans la base.
+  const noteJoueur = () => ready.then(() => { if (mode === 'db' && me) return db.collection('joueurs').doc('dernier_joueur').set({dernier: me}); }).catch(() => {});
+  function devient(n){
+    me = n; try { localStorage.setItem(LS_ME, me); } catch(e){}
+    if ($('nwf-pill')) renderPill();
+    if (pending){ const p = pending; pending = null; record(p.score, p.board); }
+  }
+  function duMenu(){
+    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    devient(n); addPlayer(n); noteJoueur();
+  }
+  duMenu(); addEventListener('hashchange', duMenu);
+  ready.then(async () => {
+    if (me || mode !== 'db') return;
+    const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
+    if (n && !me) devient(n);
+  }).catch(() => {});
+
+  function build(){
+    const st = document.createElement('style'); st.textContent = css + (CFG.pill ? '#nwf-pill{' + CFG.pill + '}' : ''); document.head.append(st);
+    const pill = document.createElement('button'); pill.id = 'nwf-pill'; pill.type = 'button';
+    pill.setAttribute('aria-label', 'Choisir le joueur et voir le classement de la famille');
+    const bg = document.createElement('div'); bg.id = 'nwf-bg'; bg.hidden = true;
+    bg.innerHTML = `<div id="nwf-box" role="dialog" aria-modal="true" aria-labelledby="nwf-t">
+      <button class="close" type="button" id="nwf-x" aria-label="Fermer">✕</button>
+      <h2 id="nwf-t">👤 Qui joue ?</h2>
+      <p class="small" id="nwf-pend" hidden></p>
+      <div class="nwf-chips" id="nwf-chips"></div>
+      <h3>Nouveau joueur</h3>
+      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <p class="small">Juste ton prénom, pas de nom de famille.</p>
+      <p class="err" id="nwf-err"></p>
+      <h3>🏆 Classement de la famille</h3>
+      <div class="nwf-chips" id="nwf-boards"></div>
+      <ol id="nwf-list"></ol>
+      <p class="small" id="nwf-mode"></p>
+    </div>`;
+    const toast = document.createElement('div'); toast.id = 'nwf-toast'; toast.hidden = true;
+    document.body.append(pill, bg, toast);
+    pill.onclick = open;
+    $('nwf-x').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    bg.addEventListener('keyup', e => e.stopPropagation());
+    $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
+    $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
+    renderPill();
+  }
+  function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
+  let toastT;
+  function showToast(t){ const el = $('nwf-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+  async function open(){
+    $('nwf-bg').hidden = false; $('nwf-err').textContent = '';
+    const p = $('nwf-pend');
+    if (pending){ p.hidden = false; p.textContent = 'Qui a fait ce score de ' + FMT(pending.score) + ' ? Choisis ton prénom pour le garder.'; }
+    else p.hidden = true;
+    await refresh();
+    (me ? $('nwf-pill') : $('nwf-in')) && (me ? null : $('nwf-in').focus());
+  }
+  function close(){
+    $('nwf-bg').hidden = true;
+    if (pending && !me) showToast('Score pas gardé : choisis ton prénom la prochaine fois');
+    pending = null;
+  }
+  async function choose(raw, isNew){
+    const n = cleanName(raw);
+    if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
+    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
+    me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
+    $('nwf-in').value = ''; $('nwf-err').textContent = '';
+    renderPill();
+    await addPlayer(me);
+    if (pending){ const p = pending; pending = null; await record(p.score, p.board); }
+    await refresh();
+    showToast('C\'est parti, ' + me + ' !');
+  }
+  async function refresh(){
+    const players = await loadPlayers();
+    const chips = $('nwf-chips'); chips.textContent = '';
+    if (!players.length){ const s = document.createElement('p'); s.className = 'small'; s.textContent = 'Personne pour l\'instant. Écris ton prénom en dessous !'; chips.append(s); }
+    players.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (keyOf(n) === keyOf(me)) b.className = 'on'; b.onclick = () => choose(n, false); chips.append(b); });
+    const bb = $('nwf-boards'); bb.textContent = '';
+    const keys = Object.keys(BOARDS);
+    if (keys.length > 1) keys.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = BOARDS[k]; if (k === lastBoard) b.className = 'on'; b.onclick = () => { lastBoard = k; refresh(); }; bb.append(b); });
+    const all = await loadAll(), ol = $('nwf-list'); ol.textContent = '';
+    if (all === null){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Classement pas joignable pour l\'instant.'; ol.append(li); }
+    else {
+      const rows = all.filter(r => (r.board || 'main') === lastBoard).sort((a, b) => LOWER ? a.best - b.best : b.best - a.best);
+      if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+      rows.forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+        li.textContent = (i === 0 ? '👑 ' : '') + cleanName(r.prenom); sp.textContent = FMT(r.best); li.append(sp);
+        if (keyOf(r.prenom) === keyOf(me)) li.className = 'me'; ol.append(li); });
+    }
+    $('nwf-mode').textContent = mode === 'db' ? 'Classement visible seulement par la famille.' : 'Scores gardés sur cet appareil seulement.';
+  }
+  async function record(score, board){
+    const r = await save(me, score, board);
+    if (r.record){
+      const all = (await loadAll()) || [];
+      const rows = all.filter(x => (x.board || 'main') === board);
+      const top = rows.every(x => keyOf(x.prenom) === keyOf(me) || !better(x.best, score) );
+      showToast(top && rows.length > 1 ? '👑 Record de la famille pour ' + me + ' !' : '🏆 Nouveau record pour ' + me + ' !');
+    }
+    return r;
+  }
+
+  window.NWF = {
+    // à appeler à la fin d'une partie
+    submit(score, board){
+      board = board || Object.keys(BOARDS)[0];
+      if (typeof score !== 'number' || !isFinite(score) || (!LOWER && score <= 0)) return Promise.resolve(null);
+      lastBoard = board;
+      if (!me){ if (!pending || pending.board !== board || better(score, pending.score)) pending = {score, board}; return Promise.resolve(null); }
+      return record(score, board);
+    },
+    get player(){ return me; },
+    _test: {cleanName, keyOf, loadAll, ready: () => ready, mode: () => mode}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+
+</script>
+</body>
+</html>

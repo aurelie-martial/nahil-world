@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toupies Tourbillon</title>
+<meta name="claude:search" content="Un jeu de toupies de Nahil World. On a son cadre (son plateau) et Robo-Nuage a le sien. On achète des toupies avec ses pièces, elles se posent sur le cadre, et on fusionne deux toupies pareilles pour en faire une plus forte, de la toupie de bois à la toupie cristal. Quand on n'a plus de sous, on ne peut plus en acheter. On appuie sur GO et toutes les toupies foncent dans l'arène et se cognent : la dernière équipe qui tourne encore gagne la manche.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: énergique et simple, comme un commentateur de combat de toupies pour un enfant de 10 ans.
+IDEA: deux cadres face à face, une arène ronde au milieu où les toupies se cognent.
+PICTURE: le cadre de Robo-Nuage en haut, l'arène au milieu, ton cadre en bas, qui remplissent l'écran.
+COLOUR and TYPE: ciel bleu-violet, cadres dorés, toupies très colorées, Baloo 2.
+LAYOUT: pièces, cœurs et manche en haut, jeu au centre, gros boutons Acheter et GO en bas.
+*/
+:root{color-scheme:light dark;--gold:#ffd43b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:#fff;font:16px/1.35 "Baloo 2",system-ui,sans-serif;background:linear-gradient(180deg,#3b5bdb,#7b4fd6);overflow:hidden;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px 2px}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}h1 b{color:var(--gold)}
+.info{font-weight:700;font-size:17px;text-align:right;white-space:nowrap}
+.game{position:relative;flex:1;width:100%;display:flex;justify-content:center;align-items:center;min-height:0;padding:0 8px}
+canvas{display:block;touch-action:none;border-radius:18px}
+.bar{display:flex;gap:10px;justify-content:center;padding:6px 10px 4px;width:100%;max-width:520px}
+.btn{font:800 19px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:8px 18px;min-height:52px;background:var(--gold);color:#5a3b00;cursor:pointer;box-shadow:0 4px 0 #0003}
+.btn:disabled{background:#ced4da;color:#666;cursor:not-allowed;box-shadow:none}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.go{background:#40c057;color:#fff;font-size:24px;padding:8px 28px}
+.btn.go:disabled{background:#ced4da;color:#666}
+.bar .btn{flex:1}.bar .go{flex:.7}
+.help{font-size:14px;opacity:.9;padding:0 10px 8px;text-align:center;max-width:520px}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:#2b1d6bdd;padding:20px;border-radius:18px}
+.over h2{margin:0;font-size:36px;line-height:1.05;color:var(--gold)}
+.over p{margin:0;font-size:18px;max-width:340px}
+.lv{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:330px}
+.lv button{font:800 18px "Baloo 2",sans-serif;width:44px;height:44px;border-radius:12px;border:3px solid #fff6;background:#ffffff22;color:#fff;cursor:pointer}
+.lv button.on{background:var(--gold);color:#5a3b00;border-color:#fff}
+.lvt{font-weight:800;font-size:17px;margin:0}
+.toast{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#3b2a8a;border-radius:16px;padding:8px 16px;font-weight:800;font-size:19px;display:none;text-align:center;box-shadow:0 6px 0 #0003;pointer-events:none;width:max-content;max-width:90%}
+</style>
+</head>
+<body>
+<header><h1>Toupies <b>Tourbillon</b></h1><div class="info">🪙 <span id="coins">10</span> · <span id="hearts">❤️❤️❤️</span> · Manche <span id="round">1</span></div></header>
+<div class="game" id="box"><canvas id="cv" width="400" height="720" aria-label="Les deux cadres de toupies et l'arène"></canvas>
+<div class="toast" id="toast"></div>
+<div class="over" id="over"><h2 id="ot">Toupies Tourbillon</h2><p id="op">Choisis le niveau de Robo-Nuage, puis achète des toupies : elles se posent sur ton cadre. Glisse une toupie sur une toupie pareille pour les fusionner en une toupie plus forte ! Quand tu es prêt, appuie sur GO : toutes les toupies foncent dans l'arène. La dernière équipe qui tourne encore gagne !</p><div id="lvbox"><p class="lvt">Niveau de Robo-Nuage : <span id="lvname"></span></p><div class="lv" id="lv"></div></div><button class="btn" id="play">Jouer !</button></div></div>
+<div class="bar"><button class="btn" id="buy">Acheter une toupie · 3 🪙</button><button class="btn go" id="gobtn">GO !</button></div>
+<div class="help" id="help">Glisse une toupie sur une toupie pareille pour les fusionner ✨ · record : <span id="best">0</span> victoires</div>
+<script id="nwp">
+/* Nahil World : sauvegarde de la dernière partie.
+   NWP(jeu) -> {get(), set(v), clear(), onFound(f)}
+   Garde la partie sur cet appareil (localStorage "nw-partie-<jeu>") et, si la base de l'artefact
+   est là, aussi dans le document "sauvegardes/<jeu>" (pour la retrouver plus tard). La plus récente gagne. */
+window.NWP = window.NWP || function(game){
+  const K = 'nw-partie-' + game;
+  let cur = null, lastT = 0, ref = null, busy = false, pend, cbs = [];
+  try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (d && typeof d.s === 'string'){ cur = d; lastT = +d.t || 0; } } catch(e){}
+  const val = d => { try { return d ? JSON.parse(d.s) : null; } catch(e){ return null; } };
+  async function push(){
+    if (!ref || busy) return; busy = true;
+    while (pend !== undefined){ const d = pend; pend = undefined; try { if (d) await ref.set(d); else await ref.delete(); } catch(e){} }
+    busy = false;
+  }
+  (async () => {
+    try {
+      const t0 = Date.now();
+      while (!(window.claude && claude.use) && Date.now() - t0 < 4000) await new Promise(r => setTimeout(r, 150));
+      if (!window.claude || !claude.use) return;
+      const db = await claude.use('db'); if (!db) return;
+      const r = db.doc('sauvegardes/' + game); const sn = await r.get(); ref = r;
+      if (sn.exists){
+        const d = sn.data();
+        if (d && typeof d.s === 'string' && (+d.t || 0) > lastT){
+          cur = {s: d.s, t: +d.t}; lastT = cur.t;
+          try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){}
+          const v = val(cur); cbs.forEach(f => { try { f(v); } catch(e){} });
+        }
+      } else if (cur && !(sn.metadata && sn.metadata.fromCache)) pend = cur;
+      push();
+    } catch(e){ ref = null; }
+  })();
+  return {
+    get(){ return val(cur); },
+    set(v){ cur = {s: JSON.stringify(v), t: Date.now()}; lastT = cur.t; try { localStorage.setItem(K, JSON.stringify(cur)); } catch(e){} pend = cur; push(); },
+    clear(){ cur = null; lastT = Date.now(); try { localStorage.removeItem(K); } catch(e){} pend = null; push(); },
+    onFound(f){ cbs.push(f); }
+  };
+};
+</script>
+<script>
+{
+const T=[
+ {n:'Toupie de bois',c:'#c58b4c',d:'#7a4f24'},
+ {n:'Toupie Rubis',c:'#ff6b6b',d:'#c92a2a'},
+ {n:'Toupie Éclair',c:'#4dabf7',d:'#1864ab'},
+ {n:'Toupie de Feu',c:'#ff922b',d:'#d9480f'},
+ {n:'Toupie de Glace',c:'#99e9f2',d:'#1098ad'},
+ {n:"Toupie d'Or",c:'#ffe066',d:'#e67700'},
+ {n:'Toupie Cristal',c:'#b197fc',d:'#5f3dc4'}];
+const MAXL=T.length,PRICE=3,START=10,INCOME=8,WINBONUS=3,COLS=5,ROWS=2,STEP=74;
+const POW=L=>8*Math.pow(2.2,L-1),SPIN=L=>30*Math.pow(2.2,L-1),RAD=L=>15+L*2.3,MASS=L=>1+L*.6;
+const W=400,H=720,AX=200,AY=360,AR=165;
+const cv=document.getElementById('cv'),g=cv.getContext('2d'),$=id=>document.getElementById(id);
+let me=[],bot=[],coins=START,hearts=3,round=1,wins=0,state='intro',fighters=[],parts=[],pops=[],drag=null,bt=0,clock=0,result='';
+let best=0,level=1;try{best=+localStorage.getItem('nahil-toupies')||0;level=+localStorage.getItem('nahil-toupies-niveau')||1}catch(e){}
+const LVN=['','très facile','facile','facile','moyen','moyen','difficile','difficile','très difficile','expert','champion'];
+for(let k=1;k<=10;k++){const b=document.createElement('button');b.textContent=k;b.setAttribute('aria-label','Niveau '+k);b.onclick=()=>{level=k;try{localStorage.setItem('nahil-toupies-niveau',k)}catch(e){}lvUI();snd(400+k*40,.08,'triangle')};$('lv').appendChild(b)}
+function lvUI(){[...$('lv').children].forEach((b,i)=>b.classList.toggle('on',i+1===level));$('lvname').textContent=level+' ('+LVN[level]+')'}
+lvUI();
+$('best').textContent=best;
+
+/* ---------- sons ---------- */
+let ac=null;
+function snd(f,d,type,v){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.value=f;gn.gain.value=v||.08;gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(gn);gn.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+/* ---------- mise en page ---------- */
+function fit(){const b=$('box').getBoundingClientRect();const s=Math.min((b.width-16)/W,b.height/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';const o=$('over');o.style.width=W*s+'px';o.style.height=H*s+'px';o.style.inset='auto'}
+addEventListener('resize',fit);
+function slot(side,i){const c=i%COLS,r=(i/COLS)|0;return{x:AX+(c-2)*STEP,y:side==='bot'?72+r*STEP:574+r*STEP}}
+
+/* ---------- dessin ---------- */
+function star(x,y,r,col){g.fillStyle=col;g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?r*.45:r;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill()}
+function drawTop(x,y,L,rot,team,o){
+  o=o||{};const t=T[L-1],r=RAD(L)*(o.s||1);
+  g.save();g.globalAlpha=o.a==null?1:o.a;
+  if(o.fallen){ // toupie tombée, couchée sur le côté
+    g.translate(x,y);g.rotate(o.tilt||.6);
+    g.fillStyle='#0003';g.beginPath();g.ellipse(3,6,r,r*.45,0,0,7);g.fill();
+    g.fillStyle='#868e96';g.beginPath();g.ellipse(0,0,r,r*.42,0,0,7);g.fill();
+    g.fillStyle='#495057';g.beginPath();g.moveTo(r*.9,0);g.lineTo(r*1.35,0);g.lineTo(r*.9,r*.25);g.fill();
+    g.restore();return}
+  if(o.glow){g.shadowColor=o.glow;g.shadowBlur=18}
+  const wob=o.wob||0,wx=Math.cos(rot*.7)*wob,wy=Math.sin(rot*.7)*wob;
+  g.fillStyle='#0004';g.beginPath();g.ellipse(x+4,y+7,r*1.02,r*.9,0,0,7);g.fill();g.shadowBlur=0;
+  x+=wx;y+=wy;
+  const gr=g.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);gr.addColorStop(0,'#fff');gr.addColorStop(.35,t.c);gr.addColorStop(1,t.d);
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  // bandes qui tournent
+  g.fillStyle='#ffffff55';
+  for(let k=0;k<3;k++){const a=rot+k*2.094;g.beginPath();g.moveTo(x,y);g.arc(x,y,r*.92,a,a+.55);g.closePath();g.fill()}
+  g.fillStyle=t.d+'99';
+  for(let k=0;k<3;k++){const a=rot+1+k*2.094;g.beginPath();g.moveTo(x,y);g.arc(x,y,r*.92,a,a+.3);g.closePath();g.fill()}
+  // anneau de l'équipe
+  g.lineWidth=3.5;g.strokeStyle=team==='me'?'#4dabf7':'#f03e8c';g.beginPath();g.arc(x,y,r,0,7);g.stroke();
+  g.lineWidth=1.5;g.strokeStyle='#fff8';g.beginPath();g.arc(x,y,r-3,0,7);g.stroke();
+  // centre + niveau
+  const cr=Math.max(7,r*.38);
+  const cg=g.createRadialGradient(x-cr*.3,y-cr*.3,1,x,y,cr);cg.addColorStop(0,'#fff');cg.addColorStop(1,L===MAXL?'#4dabf7':'#ffd43b');
+  g.fillStyle=cg;g.beginPath();g.arc(x,y,cr,0,7);g.fill();
+  g.fillStyle='#5a3b00';g.font='800 '+Math.round(cr*1.25)+'px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(L,x,y+1);
+  if(L===MAXL)for(let k=0;k<3;k++){const a=-rot*.5+k*2.094;star(x+Math.cos(a)*r*.68,y+Math.sin(a)*r*.68,4,'#fff3bf')}
+  if(o.bar!=null){g.fillStyle='#0006';g.fillRect(x-r,y-r-10,r*2,5);g.fillStyle=o.bar>.5?'#51cf66':o.bar>.25?'#fcc419':'#ff6b6b';g.fillRect(x-r,y-r-10,r*2*Math.max(0,o.bar),5)}
+  g.restore()}
+function rr(x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
+function drawFrame(side){
+  const p0=slot(side,0),x=p0.x-40,y=p0.y-40,w=STEP*4+80,h=STEP+80;
+  g.fillStyle=side==='me'?'#1c3f9466':'#6a1b4d66';rr(x,y,w,h,18);g.fill();
+  g.lineWidth=6;g.strokeStyle='#ffd43b';rr(x,y,w,h,18);g.stroke();
+  g.lineWidth=2;g.strokeStyle='#fff6';rr(x+6,y+6,w-12,h-12,13);g.stroke();
+  g.fillStyle='#ffd43b';g.font='800 15px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';
+  const lab=side==='me'?'TON CADRE':'CADRE DE ROBO-NUAGE · NIVEAU '+level,ly=side==='me'?y+h+11:y-10;
+  g.fillText(lab,AX,ly);
+  for(let i=0;i<COLS*ROWS;i++){const p=slot(side,i);g.fillStyle='#ffffff18';g.beginPath();g.arc(p.x,p.y,30,0,7);g.fill();g.strokeStyle='#ffffff30';g.lineWidth=2;g.stroke()}}
+function drawArena(){
+  const gr=g.createRadialGradient(AX,AY,10,AX,AY,AR);gr.addColorStop(0,'#e9ecef');gr.addColorStop(.7,'#adb5bd');gr.addColorStop(1,'#495057');
+  g.fillStyle='#0003';g.beginPath();g.arc(AX+5,AY+8,AR+10,0,7);g.fill();
+  g.fillStyle='#343a40';g.beginPath();g.arc(AX,AY,AR+10,0,7);g.fill();
+  g.fillStyle=gr;g.beginPath();g.arc(AX,AY,AR,0,7);g.fill();
+  g.strokeStyle='#ffffff40';g.lineWidth=2;for(const k of[.33,.66])  {g.beginPath();g.arc(AX,AY,AR*k,0,7);g.stroke()}
+  star(AX,AY,16,'#ffd43b88');
+  // petits clous autour
+  for(let k=0;k<16;k++){const a=k*Math.PI/8;g.fillStyle='#ffd43b';g.beginPath();g.arc(AX+Math.cos(a)*(AR+5),AY+Math.sin(a)*(AR+5),2.5,0,7);g.fill()}}
+
+/* ---------- boutique ---------- */
+const SK='nahil-toupies-partie',CLOUD=NWP('toupies');
+function keepD(d){const k=JSON.stringify(d);try{localStorage.setItem(SK,k)}catch(e){}if(k!==keepD.k){keepD.k=k;CLOUD.set(d)}}
+function keep(){if(state!=='shop')return;keepD({me,bot,coins,hearts,round,wins})}
+function emptyIdx(b){for(let i=0;i<COLS*ROWS;i++)if(!b[i])return i;return -1}
+function toast(t,ms){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms||1400)}
+function hud(){
+  $('coins').textContent=coins;$('hearts').textContent='❤️'.repeat(hearts)+'🖤'.repeat(3-hearts);$('round').textContent=round;
+  const shop=state==='shop';
+  $('buy').disabled=!shop||coins<PRICE;
+  $('buy').textContent=coins<PRICE&&shop?'Plus de sous ! 🪙':'Acheter une toupie · '+PRICE+' 🪙';
+  $('gobtn').disabled=!shop;keep()}
+function buy(){
+  if(state!=='shop')return;
+  if(coins<PRICE){toast('Plus de sous ! Appuie sur GO 🌀');return}
+  const i=emptyIdx(me);if(i<0){toast('Ton cadre est plein ! Fusionne des toupies ✨');return}
+  coins-=PRICE;me[i]={L:1};pops.push({side:'me',i,t:0});snd(520,.12,'triangle');hud()}
+function merge(i,j){ // pose i sur j
+  const L=me[j].L+1;me[j]={L};me[i]=null;pops.push({side:'me',i:j,t:0});
+  const p=slot('me',j);burst(p.x,p.y,T[L-1].c,18);
+  snd(440,.1,'triangle');setTimeout(()=>snd(660,.15,'triangle'),90);setTimeout(()=>snd(880,.2,'triangle'),180);
+  toast('✨ '+T[L-1].n+' !',1100)}
+
+/* ---------- Robo-Nuage ---------- */
+function makeBot(){
+  // niveau 1 = très facile, niveau 5 = normal, niveau 10 = champion
+  const f=.45+level*.115;
+  let units=round===1?Math.min(3,Math.round(1+level*.2)):Math.round((round*3.2-1)*f+(Math.random()*2-1));
+  units=Math.max(1,units);
+  // on décompose en toupies (comme des fusions), puis on fusionne les plus petites si trop nombreuses
+  let lv=[];let u=units;
+  for(let L=MAXL;L>=1;L--){const v=1<<(L-1);while(u>=v&&lv.length<COLS*ROWS){lv.push(L);u-=v}}
+  // si Robo-Nuage est très faible au début, il garde des petites toupies (plus drôle)
+  if(round<=3&&lv.length<4){const big=lv.shift();if(big>1){lv.push(big-1,big-1)}else lv.push(big)}
+  bot=[];const order=[0,1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-.5);
+  lv.slice(0,COLS*ROWS).forEach((L,k)=>{bot[order[k]]={L}})}
+
+/* ---------- combat ---------- */
+function startBattle(){
+  if(state!=='shop')return;
+  if(!me.some(Boolean)){toast("Achète d'abord une toupie !");return}
+  fighters=[];
+  for(const side of['me','bot']){const b=side==='me'?me:bot;
+    b.forEach((t,i)=>{if(!t)return;const p=slot(side,i),a=Math.atan2(AY-p.y,AX-p.x)+(Math.random()-.5)*.5,sp=230+Math.random()*60;
+      fighters.push({team:side,L:t.L,x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,spin:SPIN(t.L),max:SPIN(t.L),pow:POW(t.L),r:RAD(t.L),m:MASS(t.L),rot:Math.random()*6,alive:true,inside:false,fall:0,tilt:Math.random()*6,hit:{}})})}
+  state='battle';bt=0;hud();toast('3, 2, 1… GO ! 🌀',900);snd(300,.15,'square',.05);setTimeout(()=>snd(600,.3,'square',.05),150)}
+function burst(x,y,c,n){for(let k=0;k<n;k++){const a=Math.random()*7,s=60+Math.random()*180;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:0,life:.4+Math.random()*.4,c})}}
+function battleStep(dt){
+  bt+=dt;
+  const alive=fighters.filter(f=>f.alive);
+  for(const f of alive){
+    // cherche l'ennemi le plus proche
+    let tg=null,bd=1e9;for(const e of alive)if(e.team!==f.team){const d=Math.hypot(e.x-f.x,e.y-f.y);if(d<bd){bd=d;tg=e}}
+    if(f.inside){
+      if(tg){f.vx+=(tg.x-f.x)/bd*150*dt;f.vy+=(tg.y-f.y)/bd*150*dt}
+      f.vx+=(AX-f.x)*.6*dt;f.vy+=(AY-f.y)*.6*dt; // forme de cuvette
+      f.vx+=(Math.random()-.5)*60*dt;f.vy+=(Math.random()-.5)*60*dt}
+    const sp=Math.hypot(f.vx,f.vy),mx=280;if(sp>mx){f.vx*=mx/sp;f.vy*=mx/sp}
+    f.x+=f.vx*dt;f.y+=f.vy*dt;
+    const d=Math.hypot(f.x-AX,f.y-AY);
+    if(!f.inside&&d<AR-f.r)f.inside=true;
+    if(f.inside&&d>AR-f.r){const nx=(f.x-AX)/d,ny=(f.y-AY)/d;f.x=AX+nx*(AR-f.r);f.y=AY+ny*(AR-f.r);const vn=f.vx*nx+f.vy*ny;if(vn>0){f.vx-=1.8*vn*nx;f.vy-=1.8*vn*ny}}
+    f.spin-=dt*f.max*.025; // la toupie s'essouffle doucement
+    f.rot+=dt*(6+14*f.spin/f.max)}
+  // chocs
+  for(let a=0;a<alive.length;a++)for(let b=a+1;b<alive.length;b++){
+    const A=alive[a],B=alive[b];if(!A.inside&&!B.inside)continue;
+    const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy),md=A.r+B.r;if(d>=md||d===0)continue;
+    const nx=dx/d,ny=dy/d,ov=md-d,tm=A.m+B.m;
+    A.x-=nx*ov*B.m/tm;A.y-=ny*ov*B.m/tm;B.x+=nx*ov*A.m/tm;B.y+=ny*ov*A.m/tm;
+    const rv=(B.vx-A.vx)*nx+(B.vy-A.vy)*ny;
+    const imp=rv<0?-(1.9)*rv/(1/A.m+1/B.m):0, kick=60;
+    A.vx-=(imp/A.m+kick)*nx;A.vy-=(imp/A.m+kick)*ny;B.vx+=(imp/B.m+kick)*nx;B.vy+=(imp/B.m+kick)*ny;
+    if(A.team!==B.team){
+      const key=fighters.indexOf(B);if((A.hit[key]||0)>bt)continue;A.hit[key]=bt+.25;
+      const force=.6+Math.min(1.2,Math.abs(rv)/250);
+      A.spin-=B.pow*force;B.spin-=A.pow*force;
+      const cx=A.x+nx*A.r,cy=A.y+ny*A.r;burst(cx,cy,'#ffd43b',8);burst(cx,cy,'#fff',4);
+      snd(900+Math.random()*500,.06,'square',.04)}}
+  for(const f of alive)if(f.spin<=0){f.alive=false;f.spin=0;burst(f.x,f.y,T[f.L-1].c,14);snd(180,.25,'sawtooth',.05)}
+  for(const f of fighters)if(!f.alive)f.fall=Math.min(1,f.fall+dt*2.5);
+  const nm=fighters.filter(f=>f.alive&&f.team==='me').length,nb=fighters.filter(f=>f.alive&&f.team==='bot').length;
+  let res=null;
+  if(nm===0&&nb===0)res='nul';else if(nb===0)res='win';else if(nm===0)res='lose';
+  else if(bt>40){const sm=fighters.filter(f=>f.alive&&f.team==='me').reduce((s,f)=>s+f.spin,0),sb=fighters.filter(f=>f.alive&&f.team==='bot').reduce((s,f)=>s+f.spin,0);res=sm>sb?'win':sm<sb?'lose':'nul'}
+  if(res){state='end';result=res;setTimeout(endRound,1300)}}
+function endRound(){
+  let title,txt;
+  if(result==='win'){wins++;title='Victoire ! 🏆';txt='Tes toupies ont gagné ! Bonus : +'+WINBONUS+' 🪙';coins+=WINBONUS;snd(660,.15,'triangle');setTimeout(()=>snd(880,.15,'triangle'),130);setTimeout(()=>snd(1100,.3,'triangle'),260)}
+  else if(result==='lose'){hearts--;title='Perdu… 💥';txt='Les toupies de Robo-Nuage ont gagné. Tu perds un cœur.';snd(300,.3,'sawtooth',.05)}
+  else{title='Égalité !';txt='Toutes les toupies sont tombées en même temps.'}
+  if(wins>best){best=wins;try{localStorage.setItem('nahil-toupies',best)}catch(e){}$('best').textContent=best}
+  if(hearts<=0){state='over';try{localStorage.removeItem(SK)}catch(e){}keepD.k='';CLOUD.clear();hud();try{NWF.submit(wins)}catch(e){}
+    show('Fin de la partie','Tu as gagné '+wins+' manche'+(wins>1?'s':'')+' contre Robo-Nuage niveau '+level+' ! Ton record : '+best+'. Change le niveau si tu veux :','Rejouer');return}
+  round++;coins+=INCOME;
+  keepD({me,bot:null,coins,hearts,round,wins});
+  show(title,txt+' Manche '+round+' : tu reçois '+INCOME+' 🪙. Achète, fusionne, puis GO !','Manche suivante')}
+function show(t,p,b){$('lvbox').style.display=state==='over'?'block':'none';$('ot').textContent=t;$('op').textContent=p;$('play').textContent=b;$('over').style.display='flex';$('play').focus()}
+function nextRound(){$('lvbox').style.display='none';fighters=[];parts=[];makeBot();state='shop';$('over').style.display='none';hud()}
+function newGame(){me=[];coins=START;hearts=3;round=1;wins=0;nextRound()}
+$('play').onclick=()=>{snd(500,.1,'triangle');if(state==='intro'||state==='over')newGame();else nextRound()};
+$('buy').onclick=buy;$('gobtn').onclick=startBattle;
+
+/* ---------- glisser-déposer ---------- */
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function pick(side,x,y){for(let i=0;i<COLS*ROWS;i++){const p=slot(side,i);if(Math.hypot(p.x-x,p.y-y)<34)return i}return -1}
+cv.addEventListener('pointerdown',e=>{
+  const p=pos(e);
+  if(state==='shop'){const i=pick('me',p.x,p.y);if(i>=0&&me[i]){drag={i,x:p.x,y:p.y,sx:p.x,sy:p.y};cv.setPointerCapture(e.pointerId);return}}
+  // toucher une toupie de Robo-Nuage : on montre son nom
+  const j=pick('bot',p.x,p.y);if(j>=0&&bot[j]&&state==='shop')toast(T[bot[j].L-1].n+' (niveau '+bot[j].L+')',1000)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pos(e);drag.x=p.x;drag.y=p.y});
+function drop(e){
+  if(!drag)return;const d=drag;drag=null;
+  if(Math.hypot(d.x-d.sx,d.y-d.sy)<8){toast(T[me[d.i].L-1].n+' (niveau '+me[d.i].L+')',1000);return}
+  const j=pick('me',d.x,d.y);if(j<0||j===d.i)return;
+  if(!me[j]){me[j]=me[d.i];me[d.i]=null;snd(400,.06,'triangle');return}
+  if(me[j].L===me[d.i].L){if(me[j].L>=MAXL){toast('La Toupie Cristal est déjà la plus forte ! 💎');return}merge(d.i,j);return}
+  const t=me[j];me[j]=me[d.i];me[d.i]=t;snd(400,.06,'triangle')}
+cv.addEventListener('pointerup',e=>{drop(e);keep()});addEventListener('pagehide',keep);cv.addEventListener('pointercancel',()=>drag=null);
+addEventListener('keydown',e=>{if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;if(e.key==='a'||e.key==='A'){buy()}else if(e.key===' '||e.key==='Enter'){e.preventDefault();startBattle()}});
+
+/* ---------- boucle ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.033,(now-last)/1000);last=now;clock+=dt;
+  if(state==='battle')battleStep(dt);
+  else if(state==='end')for(const f of fighters){if(f.alive){f.rot+=dt*8;f.x+=f.vx*dt*.2;f.y+=f.vy*dt*.2}else f.fall=Math.min(1,f.fall+dt*2.5)}
+  g.clearRect(0,0,W,H);
+  drawFrame('bot');drawArena();drawFrame('me');
+  const fighting=state==='battle'||state==='end';
+  for(const side of['bot','me']){const b=side==='me'?me:bot;
+    b.forEach((t,i)=>{if(!t||(drag&&side==='me'&&drag.i===i))return;const p=slot(side,i);
+      const pop=pops.find(q=>q.side===side&&q.i===i);const s=pop?1+.35*Math.sin(Math.min(1,pop.t/.35)*Math.PI):1;
+      const can=drag&&side==='me'&&me[drag.i]&&me[drag.i].L===t.L&&t.L<MAXL;
+      drawTop(p.x,p.y,t.L,fighting?0:clock*(2+t.L*.6)+i,side,{a:fighting?.25:1,s,glow:can?'#ffd43b':null})})}
+  pops.forEach(q=>q.t+=dt);pops=pops.filter(q=>q.t<.35);
+  for(const f of fighters){if(f.alive)continue;drawTop(f.x,f.y,f.L,0,f.team,{fallen:true,tilt:f.tilt,a:1-f.fall*.3})}
+  for(const f of fighters){if(!f.alive)continue;const k=f.spin/f.max;drawTop(f.x,f.y,f.L,f.rot,f.team,{wob:k<.35?(1-k/.35)*4:0,bar:k})}
+  for(const q of parts){q.t+=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=.92;q.vy*=.92;g.globalAlpha=Math.max(0,1-q.t/q.life);g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,3,0,7);g.fill()}
+  g.globalAlpha=1;parts=parts.filter(q=>q.t<q.life);
+  if(drag&&me[drag.i])drawTop(drag.x,drag.y,me[drag.i].L,clock*10,'me',{s:1.15,glow:'#fff'});
+  if(state==='shop'&&!me.some(Boolean)){g.fillStyle='#fff';g.font='800 20px "Baloo 2",sans-serif';g.textAlign='center';g.fillText('Appuie sur « Acheter une toupie » 👇',AX,AY)}
+  requestAnimationFrame(frame)}
+makeBot();
+function resumeFrom(sv){
+ if(sv&&sv.hearts>0&&Array.isArray(sv.me)){me=sv.me.map(t=>t&&t.L?{L:t.L}:null);coins=+sv.coins||0;hearts=sv.hearts;round=+sv.round||1;wins=+sv.wins||0;
+  if(Array.isArray(sv.bot)&&sv.bot.some(Boolean))bot=sv.bot.map(t=>t&&t.L?{L:t.L}:null);else makeBot();
+  state='shop';$('over').style.display='none';setTimeout(()=>toast('Ta partie continue ! Manche '+round+' 🌀',1600),300)}}
+{let sv=null;try{sv=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}resumeFrom(sv||CLOUD.get())}
+CLOUD.onFound(d=>{if(state==='intro'||state==='shop'&&round===1&&!me.some(Boolean)){resumeFrom(d);hud()}});
+hud();fit();requestAnimationFrame(frame);
+window.__toupies={get state(){return state},get me(){return me},get bot(){return bot},get coins(){return coins},get fighters(){return fighters},buy,startBattle,merge};
+}
+</script>
+<script>window.NWF_CFG={game:'toupies',pill:'top:40px;right:8px;left:auto',fmt:v=>v+' victoire'+(v>1?'s':'')}</script>
+<script>
+/* Nahil World : profils famille (prénom seul) + classement famille.
+   Données : base de l'artefact, collection "famille" (lecture/écriture réservées au propriétaire et aux éditeurs).
+   Sans base (pas connecté) : sauvegarde sur cet appareil seulement. */
+(function(){
+  const CFG = window.NWF_CFG || {};
+  const GAME = CFG.game || 'jeu';
+  const LOWER = !!CFG.lower;            // true = plus petit c'est mieux (temps)
+  const FMT = CFG.fmt || (v => String(v));
+  const BOARDS = CFG.boards || {main: ''};
+  const LS_ME = 'nwf-joueur', LS_DATA = 'nwf-data-' + GAME;
+  const $ = s => document.getElementById(s);
+
+  /* ---------- prénoms ---------- */
+  function cleanName(s){
+    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
+    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+  }
+  function keyOf(name){
+    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+  }
+  const better = (a, b) => b == null || (LOWER ? a < b : a > b);
+
+  /* ---------- stockage ---------- */
+  let db = null, mode = 'wait';
+  const ready = new Promise(res => {
+    let done = false;
+    const fin = d => { if (done) return; done = true; db = d || null; mode = db ? 'db' : 'local'; res(); };
+    setTimeout(() => fin(null), 10000);
+    const t0 = Date.now();
+    (function tryUse(){
+      if (window.claude && typeof window.claude.use === 'function'){
+        Promise.resolve(window.claude.use('db')).then(fin, () => fin(null));
+      } else if (Date.now() - t0 < 3000) setTimeout(tryUse, 150);
+      else fin(null);
+    })();
+  });
+  function localAll(){ try { return JSON.parse(localStorage.getItem(LS_DATA) || '{}') || {}; } catch(e){ return {}; } }
+  function localPut(o){ try { localStorage.setItem(LS_DATA, JSON.stringify(o)); } catch(e){} }
+
+  // lit tous les scores : [{prenom, board, best}]
+  async function loadAll(){
+    await ready;
+    if (mode === 'db'){
+      try {
+        const q = await db.collection('famille').where('game', '==', GAME).get();
+        return q.docs.map(d => d.data()).filter(r => r && typeof r.best === 'number' && r.prenom);
+      } catch(e){ console.warn('classement famille illisible', e); return null; }
+    }
+    return Object.values(localAll());
+  }
+  async function loadPlayers(){
+    await ready;
+    const set = new Map();
+    if (mode === 'db'){
+      try { (await db.collection('joueurs').get()).docs.forEach(d => { const p = d.data(); if (p && p.prenom) set.set(keyOf(p.prenom), cleanName(p.prenom)); }); }
+      catch(e){}
+    }
+    const all = await loadAll(); (all || []).forEach(r => set.set(keyOf(r.prenom), cleanName(r.prenom)));
+    try { JSON.parse(localStorage.getItem('nwf-joueurs') || '[]').forEach(p => set.set(keyOf(p), cleanName(p))); } catch(e){}
+    return [...set.values()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function addPlayer(name){
+    try { const l = JSON.parse(localStorage.getItem('nwf-joueurs') || '[]'); if (!l.includes(name)){ l.push(name); localStorage.setItem('nwf-joueurs', JSON.stringify(l)); } } catch(e){}
+    await ready;
+    if (mode === 'db'){
+      try { const ref = db.collection('joueurs').doc(keyOf(name)); const s = await ref.get(); if (!s.exists) await ref.set({prenom: name}); } catch(e){}
+    }
+  }
+  // enregistre un score pour un prénom ; renvoie {record, ancien}
+  async function save(name, score, board){
+    const id = GAME + '__' + board + '__' + keyOf(name);
+    await ready;
+    if (mode === 'db'){
+      const ref = db.collection('famille').doc(id);
+      let prev = null;
+      try { const s = await ref.get(); if (s.exists) prev = s.data().best; } catch(e){}
+      if (!better(score, prev)) return {record: false, ancien: prev};
+      try { await ref.set({game: GAME, board, prenom: name, best: score, at: Date.now()}); }
+      catch(e){ console.warn('score non sauvegardé', e); }
+      return {record: true, ancien: prev};
+    }
+    const all = localAll(), prev = all[id] ? all[id].best : null;
+    if (!better(score, prev)) return {record: false, ancien: prev};
+    all[id] = {game: GAME, board, prenom: name, best: score, at: Date.now()}; localPut(all);
+    return {record: true, ancien: prev};
+  }
+
+  /* ---------- interface ---------- */
+  const css = `
+#nwf-pill{position:fixed;top:50px;right:8px;z-index:9999;opacity:.92;font:700 13px/1 system-ui,sans-serif;background:rgba(20,16,60,.85);color:#fff;border:2px solid #ffd84a;border-radius:999px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#nwf-pill:focus-visible{outline:3px solid #fff}
+#nwf-bg{position:fixed;inset:0;z-index:10000;background:rgba(10,8,40,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#nwf-bg[hidden]{display:none}
+#nwf-box{background:#fff;color:#22205a;border-radius:18px;max-width:380px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:16px/1.35 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#nwf-box h2{margin:0 0 8px;font-size:20px}
+#nwf-box h3{margin:16px 0 6px;font-size:17px}
+#nwf-box .nwf-chips{display:flex;flex-wrap:wrap;gap:8px}
+#nwf-box button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;cursor:pointer;background:#ece9ff;color:#22205a}
+#nwf-box button.on{background:#5b4bff;color:#fff}
+#nwf-box .go{background:#ffd84a}
+#nwf-box input{font:inherit;padding:9px 10px;border:2px solid #c9c3ff;border-radius:12px;width:10em}
+#nwf-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#nwf-box .small{font-size:13px;color:#5a5890;margin:6px 0 0}
+#nwf-box .err{color:#c0262d;font-size:14px;min-height:1em;margin:4px 0 0}
+#nwf-box ol{margin:0;padding-left:26px}
+#nwf-box li{padding:3px 0}
+#nwf-box li span{float:right;font-weight:700}
+#nwf-box li.none{list-style:none;margin-left:-26px}
+#nwf-box li.me{color:#5b4bff;font-weight:700}
+#nwf-box .close{float:right;background:none;font-size:22px;padding:0 4px}
+#nwf-toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:10001;background:#ffd84a;color:#22205a;font:700 16px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
+#nwf-toast[hidden]{display:none}`;
+  let me = '', pending = null, lastBoard = Object.keys(BOARDS)[0];
+  try { me = cleanName(localStorage.getItem(LS_ME)); } catch(e){}
+  // Prénom envoyé par le menu Nahil World dans le lien (#j + 4 chiffres hexa par lettre) ; sinon, dernier joueur gardé dans la base.
+  const noteJoueur = () => ready.then(() => { if (mode === 'db' && me) return db.collection('joueurs').doc('dernier_joueur').set({dernier: me}); }).catch(() => {});
+  function devient(n){
+    me = n; try { localStorage.setItem(LS_ME, me); } catch(e){}
+    if ($('nwf-pill')) renderPill();
+    if (pending){ const p = pending; pending = null; record(p.score, p.board); }
+  }
+  function duMenu(){
+    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    devient(n); addPlayer(n); noteJoueur();
+  }
+  duMenu(); addEventListener('hashchange', duMenu);
+  ready.then(async () => {
+    if (me || mode !== 'db') return;
+    const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
+    if (n && !me) devient(n);
+  }).catch(() => {});
+
+  function build(){
+    const st = document.createElement('style'); st.textContent = css + (CFG.pill ? '#nwf-pill{' + CFG.pill + '}' : ''); document.head.append(st);
+    const pill = document.createElement('button'); pill.id = 'nwf-pill'; pill.type = 'button';
+    pill.setAttribute('aria-label', 'Choisir le joueur et voir le classement de la famille');
+    const bg = document.createElement('div'); bg.id = 'nwf-bg'; bg.hidden = true;
+    bg.innerHTML = `<div id="nwf-box" role="dialog" aria-modal="true" aria-labelledby="nwf-t">
+      <button class="close" type="button" id="nwf-x" aria-label="Fermer">✕</button>
+      <h2 id="nwf-t">👤 Qui joue ?</h2>
+      <p class="small" id="nwf-pend" hidden></p>
+      <div class="nwf-chips" id="nwf-chips"></div>
+      <h3>Nouveau joueur</h3>
+      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <p class="small">Juste ton prénom, pas de nom de famille.</p>
+      <p class="err" id="nwf-err"></p>
+      <h3>🏆 Classement de la famille</h3>
+      <div class="nwf-chips" id="nwf-boards"></div>
+      <ol id="nwf-list"></ol>
+      <p class="small" id="nwf-mode"></p>
+    </div>`;
+    const toast = document.createElement('div'); toast.id = 'nwf-toast'; toast.hidden = true;
+    document.body.append(pill, bg, toast);
+    pill.onclick = open;
+    $('nwf-x').onclick = close;
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    bg.addEventListener('keyup', e => e.stopPropagation());
+    $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
+    $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
+    renderPill();
+  }
+  function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
+  let toastT;
+  function showToast(t){ const el = $('nwf-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+
+  async function open(){
+    $('nwf-bg').hidden = false; $('nwf-err').textContent = '';
+    const p = $('nwf-pend');
+    if (pending){ p.hidden = false; p.textContent = 'Qui a fait ce score de ' + FMT(pending.score) + ' ? Choisis ton prénom pour le garder.'; }
+    else p.hidden = true;
+    await refresh();
+    (me ? $('nwf-pill') : $('nwf-in')) && (me ? null : $('nwf-in').focus());
+  }
+  function close(){
+    $('nwf-bg').hidden = true;
+    if (pending && !me) showToast('Score pas gardé : choisis ton prénom la prochaine fois');
+    pending = null;
+  }
+  async function choose(raw, isNew){
+    const n = cleanName(raw);
+    if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
+    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
+    me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
+    $('nwf-in').value = ''; $('nwf-err').textContent = '';
+    renderPill();
+    await addPlayer(me);
+    if (pending){ const p = pending; pending = null; await record(p.score, p.board); }
+    await refresh();
+    showToast('C\'est parti, ' + me + ' !');
+  }
+  async function refresh(){
+    const players = await loadPlayers();
+    const chips = $('nwf-chips'); chips.textContent = '';
+    if (!players.length){ const s = document.createElement('p'); s.className = 'small'; s.textContent = 'Personne pour l\'instant. Écris ton prénom en dessous !'; chips.append(s); }
+    players.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (keyOf(n) === keyOf(me)) b.className = 'on'; b.onclick = () => choose(n, false); chips.append(b); });
+    const bb = $('nwf-boards'); bb.textContent = '';
+    const keys = Object.keys(BOARDS);
+    if (keys.length > 1) keys.forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = BOARDS[k]; if (k === lastBoard) b.className = 'on'; b.onclick = () => { lastBoard = k; refresh(); }; bb.append(b); });
+    const all = await loadAll(), ol = $('nwf-list'); ol.textContent = '';
+    if (all === null){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Classement pas joignable pour l\'instant.'; ol.append(li); }
+    else {
+      const rows = all.filter(r => (r.board || 'main') === lastBoard).sort((a, b) => LOWER ? a.best - b.best : b.best - a.best);
+      if (!rows.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Pas encore de score. À toi de jouer !'; ol.append(li); }
+      rows.forEach((r, i) => { const li = document.createElement('li'), sp = document.createElement('span');
+        li.textContent = (i === 0 ? '👑 ' : '') + cleanName(r.prenom); sp.textContent = FMT(r.best); li.append(sp);
+        if (keyOf(r.prenom) === keyOf(me)) li.className = 'me'; ol.append(li); });
+    }
+    $('nwf-mode').textContent = mode === 'db' ? 'Classement visible seulement par la famille.' : 'Scores gardés sur cet appareil seulement.';
+  }
+  async function record(score, board){
+    const r = await save(me, score, board);
+    if (r.record){
+      const all = (await loadAll()) || [];
+      const rows = all.filter(x => (x.board || 'main') === board);
+      const top = rows.every(x => keyOf(x.prenom) === keyOf(me) || !better(x.best, score) );
+      showToast(top && rows.length > 1 ? '👑 Record de la famille pour ' + me + ' !' : '🏆 Nouveau record pour ' + me + ' !');
+    }
+    return r;
+  }
+
+  window.NWF = {
+    // à appeler à la fin d'une partie
+    submit(score, board){
+      board = board || Object.keys(BOARDS)[0];
+      if (typeof score !== 'number' || !isFinite(score) || (!LOWER && score <= 0)) return Promise.resolve(null);
+      lastBoard = board;
+      if (!me){ if (!pending || pending.board !== board || better(score, pending.score)) pending = {score, board}; return Promise.resolve(null); }
+      return record(score, board);
+    },
+    get player(){ return me; },
+    _test: {cleanName, keyOf, loadAll, ready: () => ready, mode: () => mode}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+
+</script>
+</body>
+</html>
