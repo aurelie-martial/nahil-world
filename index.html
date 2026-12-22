@@ -267,7 +267,7 @@ let suite=null; // jeu touché avant d'avoir mis son prénom : on l'ouvre juste 
 const jeux=document.getElementById('games');
 const liens=()=>{const h=me.length>1?'#j'+[...Array(me.length).keys()].map(i=>me.charCodeAt(i).toString(16).padStart(4,'0')).join(''):'';jeux.querySelectorAll('a.card').forEach(a=>{const u=a.getAttribute('href').split('#')[0]+h;if(a.getAttribute('href')!==u)a.setAttribute('href',u)})};
 new MutationObserver(liens).observe(jeux,{childList:true});
-const greet=()=>{liens();hi.querySelector('.hi1').textContent=me?`Salut ${me} !`:'Salut !';who.textContent=me?'👤 Changer de prénom':'👤 Mettre mon prénom';document.dispatchEvent(new Event('nw-joueur'))};
+const greet=()=>{liens();hi.querySelector('.hi1').textContent=me?`Salut ${me}\u00a0!`:'Salut !';who.textContent=me?'👤 Changer de prénom':'👤 Mettre mon prénom';document.dispatchEvent(new Event('nw-joueur'))};
 const ask=()=>{if(dlg.open)return;inp.value='';err.textContent='';document.getElementById('nomNon').hidden=!me;dlg.showModal();inp.focus()};
 const ok=()=>{
   const n=clean(inp.value);
