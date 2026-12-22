@@ -59,6 +59,9 @@
     addEventListener('pagehide', vider);
     const h = document.createElement('h3'), ol = document.createElement('ol'), p = document.createElement('p');
     h.textContent = '🌍 Classement des cousins'; p.className = 'small';
+    // un seul classement, celui de tout le monde : on cache celui de l'appareil
+    const local = document.getElementById('nwf-list'), puces = document.getElementById('nwf-boards');
+    [local, puces, puces && puces.previousElementSibling].forEach(e => { if (e) e.style.display = 'none'; });
     document.getElementById('nwf-box').append(h, ol, p);
     document.getElementById('nwf-pill').addEventListener('click', async () => {
       const s = prenom();
