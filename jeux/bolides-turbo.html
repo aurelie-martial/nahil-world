@@ -58,6 +58,24 @@ h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}h1 b{color:var(--gol
 .note{font-size:13px;opacity:.85}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 </style>
+<style id="nw-responsive">
+/* Adaptation téléphone, tablette, ordinateur */
+@media (max-width:420px){header{gap:8px}header h1{font-size:18px!important}}
+@media (max-height:700px),(max-width:600px){
+  .over{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;transform:none!important;border-radius:0!important;margin:0!important;overflow-y:auto!important;justify-content:safe center!important;align-items:safe center;z-index:60!important}
+  .over>*{flex-shrink:0}
+}
+@media (max-height:500px){
+  header{padding-top:4px!important;padding-bottom:2px!important}header h1{font-size:18px!important}
+  .help,body>footer{display:none!important}
+  .score{padding:2px 12px!important}
+  .over{padding:10px 16px!important;gap:8px!important}
+  .over h2{font-size:26px!important;margin:0!important}
+  .over p,.over li{font-size:15px!important}
+  .over p,.over ul{max-width:62ch!important}
+  .over canvas{max-height:28vh;width:auto!important}
+}
+</style>
 </head>
 <body>
 <header><h1>Les Bolides <b>Turbo</b></h1><div class="info" title="Pièces du jeu">🪙 <span id="money">0</span></div></header>
@@ -232,7 +250,7 @@ function drawCar(g,cx,by,w,o,st=0,nitro=false,brake=false,t=0){
   if(o.flammes){const fl=(c,k)=>{g.fillStyle=c;for(const s of[-1,1]){g.beginPath();g.moveTo(s*50,top+bh-1);for(let i=0;i<4;i++){const x0=50-i*9;g.lineTo(s*(x0-2),top+bh*(.3+k)+(i%2)*bh*.15);g.lineTo(s*(x0-6),top+bh*(.62+k*.5))}g.lineTo(s*14,top+bh-1);g.closePath();g.fill()}};fl('#e8590c',0);fl('#ff922b',.12);fl('#ffd43b',.28)}
   lights(g,-48,top+8,18,9,brake||nitro);lights(g,30,top+8,18,9,brake||nitro);
   // plaque
-  g.fillStyle='#fff';rr(g,-16,top+bh-16,32,10,2);g.fill();g.fillStyle='#1c3d8f';g.font='800 8px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(o.hero?'NAHIL':(o.plate||'RACE'),0,top+bh-10.5);
+  g.fillStyle='#fff';rr(g,-16,top+bh-16,32,10,2);g.fill();g.fillStyle='#1c3d8f';g.font='800 8px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(o.hero?((window.NWF&&NWF.player)||'Turbo').toUpperCase():(o.plate||'RACE'),0,top+bh-10.5,29);
   if(o.aileron||sh==='super'){const ay=top-ch-(sh==='super'?10:8);g.fillStyle='#212529';g.fillRect(-34,ay+4,4,ch+8);g.fillRect(30,ay+4,4,ch+8);g.fillStyle=c;rr(g,-50,ay-2,100,9,4);g.fill();g.fillStyle=dark;g.fillRect(-50,ay+5,100,2)}
  }
  // pots + nitro
@@ -292,7 +310,7 @@ function deco(t,x,y,k,tt){g.save();g.translate(x,y);g.scale(k,k);
  case'tree':g.fillStyle='#8a5a3c';g.fillRect(-70,-700,140,700);g.fillStyle='#2b8a3e';g.beginPath();g.arc(0,-1050,480,0,7);g.fill();g.fillStyle='#40c057';g.beginPath();g.arc(-120,-1150,300,0,7);g.fill();break;
  case'house':{const cs=['#ffa8a8','#ffe066','#a5d8ff','#b2f2bb','#d0bfff'];g.fillStyle=cs[Math.abs(Math.round(x*7+tt))%5]||cs[0];g.fillRect(-650,-1700,1300,1700);g.fillStyle='#c92a2a';g.beginPath();g.moveTo(-760,-1700);g.lineTo(0,-2400);g.lineTo(760,-1700);g.fill();g.fillStyle='#74c0fc';for(let r=0;r<2;r++)for(let c=0;c<3;c++)g.fillRect(-520+c*400,-1500+r*550,240,300);g.fillStyle='#8a5a3c';g.fillRect(-150,-500,300,500);break}
  case'lamp':g.fillStyle='#495057';g.fillRect(-40,-1900,80,1900);g.fillRect(-40,-1900,400,70);g.fillStyle='#ffe066';g.beginPath();g.arc(330,-1790,90,0,7);g.fill();break;
- case'sign':g.fillStyle='#495057';g.fillRect(-560,-900,70,900);g.fillRect(490,-900,70,900);g.fillStyle='#ffd43b';rr(g,-700,-1500,1400,700,90);g.fill();g.fillStyle='#e03131';g.font='800 300px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(['TURBO !','NAHIL','VROUM','GO GO !'][Math.abs(Math.round(tt))%4],0,-1140);break;
+ case'sign':g.fillStyle='#495057';g.fillRect(-560,-900,70,900);g.fillRect(490,-900,70,900);g.fillStyle='#ffd43b';rr(g,-700,-1500,1400,700,90);g.fill();g.fillStyle='#e03131';g.font='800 300px "Baloo 2",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(['TURBO !',((window.NWF&&NWF.player)||'Bravo !').toUpperCase(),'VROUM','GO GO !'][Math.abs(Math.round(tt))%4],0,-1140,1300);break;
  case'cactus':g.fillStyle='#2f9e44';rr(g,-120,-1300,240,1300,120);g.fill();rr(g,-420,-900,180,500,90);g.fill();rr(g,-420,-560,420,160,80);g.fill();rr(g,240,-1050,180,450,90);g.fill();rr(g,0,-760,420,160,80);g.fill();break;
  case'rock':g.fillStyle=C.bg==='volcano'?'#495057':'#c08a54';g.beginPath();g.moveTo(-600,0);g.lineTo(-450,-500);g.lineTo(-100,-750);g.lineTo(350,-600);g.lineTo(600,0);g.fill();g.fillStyle='#0002';g.beginPath();g.moveTo(0,0);g.lineTo(350,-600);g.lineTo(600,0);g.fill();break;
  case'sapin':g.fillStyle='#8a5a3c';g.fillRect(-80,-400,160,400);for(let i=0;i<3;i++){g.fillStyle='#2b8a3e';g.beginPath();g.moveTo(-600+i*130,-350-i*450);g.lineTo(0,-1100-i*450);g.lineTo(600-i*130,-350-i*450);g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(-250+i*55,-800-i*450);g.lineTo(0,-1100-i*450);g.lineTo(250-i*55,-800-i*450);g.fill()}break;
@@ -499,11 +517,11 @@ if(S.races)toast('Re-bonjour ! Tu as '+S.money+' 🪙',1600);
 
   /* ---------- prénoms ---------- */
   function cleanName(s){
-    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
-    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+    s = String(s || '').normalize('NFC').replace(/\s+/g, ' ').replace(/[^\p{L}\-' ]/gu, '').replace(/ +/g, ' ').replace(/^[-' ]+|[-' ]+$/g, '').slice(0, 20).trim();
+    return s.split(' ').map(w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr')).join(' ');
   }
   function keyOf(name){
-    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+    return cleanName(name).toLowerCase().replace(/ /g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
   }
   const better = (a, b) => b == null || (LOWER ? a < b : a > b);
 
@@ -607,12 +625,14 @@ if(S.races)toast('Re-bonjour ! Tu as '+S.money+' 🪙',1600);
     if (pending){ const p = pending; pending = null; record(p.score, p.board); }
   }
   function duMenu(){
-    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const m = /^#j((?:[0-9a-f]{4}){2,20})$/.exec(location.hash); if (!m) return;
     const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
     devient(n); addPlayer(n); noteJoueur();
   }
   duMenu(); addEventListener('hashchange', duMenu);
+  // Sur le site : pas de prénom, pas de jeu. On retourne au menu, qui le demande.
+  if (!me && /^http/.test(location.protocol) && /\/jeux\/[^\/]+\.html$/.test(location.pathname)) location.replace('../');
   ready.then(async () => {
     if (me || mode !== 'db') return;
     const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
@@ -630,7 +650,7 @@ if(S.races)toast('Re-bonjour ! Tu as '+S.money+' 🪙',1600);
       <p class="small" id="nwf-pend" hidden></p>
       <div class="nwf-chips" id="nwf-chips"></div>
       <h3>Nouveau joueur</h3>
-      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <div class="row"><input id="nwf-in" maxlength="20" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
       <p class="small">Juste ton prénom, pas de nom de famille.</p>
       <p class="err" id="nwf-err"></p>
       <h3>🏆 Classement de la famille</h3>
@@ -669,7 +689,6 @@ if(S.races)toast('Re-bonjour ! Tu as '+S.money+' 🪙',1600);
   async function choose(raw, isNew){
     const n = cleanName(raw);
     if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
-    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
     me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
     $('nwf-in').value = ''; $('nwf-err').textContent = '';
     renderPill();
@@ -724,5 +743,7 @@ if(S.races)toast('Re-bonjour ! Tu as '+S.money+' 🪙',1600);
 })();
 
 </script>
+<script id="nw-refit">/* recalcule la taille du jeu quand la place change */
+(function(){var b=document.getElementById("box");if(b&&window.ResizeObserver)new ResizeObserver(function(){window.dispatchEvent(new Event("resize"))}).observe(b)})()</script>
 </body>
 </html>

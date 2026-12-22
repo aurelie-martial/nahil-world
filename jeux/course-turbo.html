@@ -266,11 +266,11 @@ requestAnimationFrame(loop);
 
   /* ---------- prénoms ---------- */
   function cleanName(s){
-    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
-    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+    s = String(s || '').normalize('NFC').replace(/\s+/g, ' ').replace(/[^\p{L}\-' ]/gu, '').replace(/ +/g, ' ').replace(/^[-' ]+|[-' ]+$/g, '').slice(0, 20).trim();
+    return s.split(' ').map(w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr')).join(' ');
   }
   function keyOf(name){
-    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+    return cleanName(name).toLowerCase().replace(/ /g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
   }
   const better = (a, b) => b == null || (LOWER ? a < b : a > b);
 
@@ -374,12 +374,14 @@ requestAnimationFrame(loop);
     if (pending){ const p = pending; pending = null; record(p.score, p.board); }
   }
   function duMenu(){
-    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const m = /^#j((?:[0-9a-f]{4}){2,20})$/.exec(location.hash); if (!m) return;
     const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
     devient(n); addPlayer(n); noteJoueur();
   }
   duMenu(); addEventListener('hashchange', duMenu);
+  // Sur le site : pas de prénom, pas de jeu. On retourne au menu, qui le demande.
+  if (!me && /^http/.test(location.protocol) && /\/jeux\/[^\/]+\.html$/.test(location.pathname)) location.replace('../');
   ready.then(async () => {
     if (me || mode !== 'db') return;
     const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
@@ -397,7 +399,7 @@ requestAnimationFrame(loop);
       <p class="small" id="nwf-pend" hidden></p>
       <div class="nwf-chips" id="nwf-chips"></div>
       <h3>Nouveau joueur</h3>
-      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <div class="row"><input id="nwf-in" maxlength="20" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
       <p class="small">Juste ton prénom, pas de nom de famille.</p>
       <p class="err" id="nwf-err"></p>
       <h3>🏆 Classement de la famille</h3>
@@ -436,7 +438,6 @@ requestAnimationFrame(loop);
   async function choose(raw, isNew){
     const n = cleanName(raw);
     if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
-    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
     me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
     $('nwf-in').value = ''; $('nwf-err').textContent = '';
     renderPill();

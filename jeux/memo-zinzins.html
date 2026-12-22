@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Le Mémo des Zinzins</title>
-<meta name="claude:search" content="Un jeu de mémoire de Nahil World. On retourne les cartes deux par deux pour retrouver les paires de personnages zinzins. 10 niveaux avec de plus en plus de cartes et jusqu'à 3 étoiles par niveau. On peut aussi jouer à deux, chacun son tour.">
+<meta name="claude:search" content="Un jeu de mémoire de Nahil World. On retourne les cartes deux par deux pour retrouver les paires de personnages zinzins. 10 niveaux avec de plus en plus de cartes et jusqu'à 3 étoiles par niveau. On peut aussi jouer à deux, chacun son tour, ou contre l'ordinateur.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--gold:#ffd43b}
@@ -42,7 +42,7 @@ canvas{display:block;touch-action:none;border-radius:18px;max-width:100%;max-hei
 .lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;max-width:360px}
 .lvls .btn{padding:4px;min-height:58px;font-size:20px;line-height:1}
 .lvls .btn small{display:block;font-size:12px;color:#e67700}
-.modes{display:flex;gap:8px}
+.modes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .duo{display:flex;gap:10px;justify-content:center;width:100%;max-width:520px;padding:4px}
 .duo span{background:#fff2;border-radius:12px;padding:2px 12px;font-weight:800}
 .duo span.on{background:var(--gold);color:#5a3b00}
@@ -55,7 +55,7 @@ canvas{display:block;touch-action:none;border-radius:18px;max-width:100%;max-hei
 <div class="toast" id="toast"></div>
 <div class="over" id="over"><h2 id="ot">🃏 Le Mémo des Zinzins</h2><p id="op">Retourne deux cartes. Si ce sont les mêmes Zinzins, elles restent ! Trouve toutes les paires avec le moins de coups possible pour gagner 3 étoiles ⭐.</p>
 <button class="btn green hide" id="cont">Continuer ma partie</button>
-<div class="modes"><button class="btn" id="mSolo">👤 Seul</button><button class="btn pink" id="mDuo">👥 À deux</button></div>
+<div class="modes"><button class="btn" id="mSolo">👤 Seul</button><button class="btn pink" id="mDuo">👥 À deux</button><button class="btn blue" id="mOrdi">🤖 Contre l'ordi</button></div>
 <p style="font-size:15px">Choisis un niveau :</p><div class="lvls" id="lvls"></div></div>
 </div>
 <div class="help"><button class="btn" id="menuB" style="font-size:15px;min-height:36px;padding:2px 14px">🏠 Niveaux</button> · étoiles : <b id="totS">0</b> / 30</div>
@@ -128,35 +128,42 @@ function grognon(g,x,y,r,col='#9c36b5',t=0){g.save();g.translate(x,y);const b=Ma
 const Z=[['🥔','Patatou'],['🥦','Brocoli Disco'],['🧦','Chaussette Pirate'],['🤖','Robo-Nuage'],['🐸','Grenouille Chef'],['🦄','Licorne Turbo'],['🐙','Poulpe Ninja'],['🍕','Pizza Zinzin'],['🦖','Dino Rigolo'],['👾','Grognon'],['🐼','Panda Disco'],['🌵','Cactus Câlin'],['🍩','Donut Rebelle'],['🦊','Renard Malin'],['🐝','Abeille Turbo'],['🐧','Pingouin Glisse']];
 const PAIRS=[3,4,6,6,8,8,10,10,12,15],COLS=[3,4,4,4,4,4,5,5,6,6];
 const SAVE=NWP('memo');
-let P={unl:1,stars:[],cur:null},mode='solo',cur=null,open=[],lock=false;
+let P={unl:1,stars:[],cur:null},mode='solo',cur=null,open=[],lock=false,gid=0;
 function load(){const s=SAVE.get();if(s&&s.stars)P=Object.assign({unl:1,stars:[],cur:null},s)}
 load();SAVE.onFound(()=>{load();menu()});
 const total=()=>P.stars.reduce((a,b)=>a+(b||0),0);
 function save(){P.cur=cur&&!cur.done?cur:null;SAVE.set(P)}
 function menu(){$('totS').textContent=total();$('lvls').innerHTML='';for(let i=0;i<10;i++){const b=document.createElement('button');b.className='btn';const st=P.stars[i]||0;b.disabled=i+1>P.unl&&mode==='solo';
  b.innerHTML=(i+1>P.unl&&mode==='solo'?'🔒':i+1)+`<small>${'★'.repeat(st)}${'☆'.repeat(3-st)}</small>`;b.onclick=()=>newGame(i+1);$('lvls').append(b)}
- $('mSolo').style.outline=mode==='solo'?'3px solid #fff':'';$('mDuo').style.outline=mode==='duo'?'3px solid #fff':'';
- if(P.cur){$('cont').classList.remove('hide');$('cont').textContent='Continuer (niveau '+P.cur.level+(P.cur.mode==='duo'?', à deux':'')+')'}else $('cont').classList.add('hide')}
+ $('mSolo').style.outline=mode==='solo'?'3px solid #fff':'';$('mDuo').style.outline=mode==='duo'?'3px solid #fff':'';$('mOrdi').style.outline=mode==='ordi'?'3px solid #fff':'';
+ if(P.cur){$('cont').classList.remove('hide');$('cont').textContent='Continuer (niveau '+P.cur.level+(P.cur.mode==='duo'?', à deux':P.cur.mode==='ordi'?", contre l'ordi":'')+')'}else $('cont').classList.add('hide')}
 menu();
-$('mSolo').onclick=()=>{mode='solo';menu()};$('mDuo').onclick=()=>{mode='duo';menu()};
-$('menuB').onclick=()=>{$('ot').textContent='🃏 Le Mémo des Zinzins';$('op').textContent='Choisis un niveau.';menu();$('over').classList.remove('hide')};
+$('mSolo').onclick=()=>{mode='solo';menu()};$('mDuo').onclick=()=>{mode='duo';menu()};$('mOrdi').onclick=()=>{mode='ordi';menu()};
+$('menuB').onclick=()=>{gid++;$('ot').textContent='🃏 Le Mémo des Zinzins';$('op').textContent='Choisis un niveau.';menu();$('over').classList.remove('hide')};
 $('cont').onclick=()=>{cur=P.cur;render()};
 function newGame(level){const n=PAIRS[level-1],sel=[...Z].sort(()=>Math.random()-.5).slice(0,n);const deck=[...sel,...sel].map(z=>Z.indexOf(z)).sort(()=>Math.random()-.5);
  cur={level,mode,deck,ok:deck.map(()=>0),moves:0,sc:[0,0],turn:0};save();render();snd(500,.1,'triangle')}
-function render(){$('over').classList.add('hide');open=[];lock=false;const gEl=$('grid');gEl.innerHTML='';gEl.style.gridTemplateColumns=`repeat(${COLS[cur.level-1]},1fr)`;
+function render(){gid++;$('over').classList.add('hide');open=[];lock=false;const gEl=$('grid');gEl.innerHTML='';gEl.style.gridTemplateColumns=`repeat(${COLS[cur.level-1]},1fr)`;
  gEl.style.maxWidth=Math.min(520,COLS[cur.level-1]*100)+'px';
  cur.deck.forEach((z,i)=>{const b=document.createElement('button');b.className='card'+(cur.ok[i]?' ok':'');b.setAttribute('aria-label',cur.ok[i]?Z[z][1]:'Carte cachée');
-  b.innerHTML=`<div class="b">★</div><div class="f">${Z[z][0]}<small>${Z[z][1]}</small></div>`;b.onclick=()=>flip(i,b);gEl.append(b)});hud()}
-function hud(){$('info').textContent='Niveau '+cur.level+' · '+cur.moves+' coups';$('duo').classList.toggle('hide',cur.mode!=='duo');
- if(cur.mode==='duo'){$('p1').textContent='Joueur 1 : '+cur.sc[0];$('p2').textContent='Joueur 2 : '+cur.sc[1];$('p1').classList.toggle('on',cur.turn===0);$('p2').classList.toggle('on',cur.turn===1)}}
-function flip(i,b){if(lock||cur.ok[i]||open.some(o=>o.i===i))return;b.classList.add('up');b.setAttribute('aria-label',Z[cur.deck[i]][1]);snd(600+open.length*100,.06,'triangle');open.push({i,b});
+  b.innerHTML=`<div class="b">★</div><div class="f">${Z[z][0]}<small>${Z[z][1]}</small></div>`;b.onclick=()=>flip(i,b);gEl.append(b)});hud();botNext()}
+function botNext(){if(cur&&cur.mode==='ordi'&&cur.turn===1&&!cur.done){const g=gid;setTimeout(()=>{if(g===gid)botPlay()},700)}}
+function botPlay(){const g=gid,cards=$('grid').children,m=cur.mem=cur.mem||{},left=cur.deck.map((z,i)=>i).filter(i=>!cur.ok[i]),known=left.filter(i=>m[i]!=null);let a=-1,c=-1;
+ for(const i of known){const j=known.find(k=>k!==i&&m[k]===m[i]);if(j!=null){a=i;c=j;break}}
+ const unk=()=>{const u=left.filter(i=>m[i]==null&&i!==a);return u.length?pick(u):pick(left.filter(i=>i!==a))};
+ if(a<0)a=unk();flip(a,cards[a],1);
+ setTimeout(()=>{if(g!==gid||cur.done)return;if(c<0){const j=left.find(k=>k!==a&&m[k]===cur.deck[a]);c=j!=null?j:unk()}flip(c,cards[c],1)},800)}
+function hud(){$('info').textContent='Niveau '+cur.level+' · '+cur.moves+' coups';$('duo').classList.toggle('hide',cur.mode==='solo');
+ if(cur.mode!=='solo'){const o=cur.mode==='ordi';$('p1').textContent=(o?'Toi':'Joueur 1')+' : '+cur.sc[0];$('p2').textContent=(o?'🤖 Ordi':'Joueur 2')+' : '+cur.sc[1];$('p1').classList.toggle('on',cur.turn===0);$('p2').classList.toggle('on',cur.turn===1)}}
+function flip(i,b,bot){if(lock||cur.ok[i]||open.some(o=>o.i===i))return;if(cur.mode==='ordi'&&cur.turn===1&&!bot)return;if(cur.mode==='ordi'){cur.mem=cur.mem||{};if(bot||Math.random()<.75)cur.mem[i]=cur.deck[i]}b.classList.add('up');b.setAttribute('aria-label',Z[cur.deck[i]][1]);snd(600+open.length*100,.06,'triangle');open.push({i,b});
  if(open.length<2)return;cur.moves++;const[a,c]=open;
- if(cur.deck[a.i]===cur.deck[c.i]){cur.ok[a.i]=cur.ok[c.i]=1;a.b.classList.add('ok');c.b.classList.add('ok');open=[];if(cur.mode==='duo')cur.sc[cur.turn]++;
-  [784,1046].forEach((n,k)=>setTimeout(()=>snd(n,.12,'triangle'),k*80));hud();if(cur.ok.every(x=>x))return win();save()}
- else{lock=true;setTimeout(()=>{a.b.classList.remove('up');c.b.classList.remove('up');a.b.setAttribute('aria-label','Carte cachée');c.b.setAttribute('aria-label','Carte cachée');open=[];lock=false;if(cur.mode==='duo'){cur.turn=1-cur.turn;hud()}save()},850);hud()}}
+ if(cur.deck[a.i]===cur.deck[c.i]){cur.ok[a.i]=cur.ok[c.i]=1;a.b.classList.add('ok');c.b.classList.add('ok');open=[];if(cur.mode!=='solo')cur.sc[cur.turn]++;if(cur.mem){delete cur.mem[a.i];delete cur.mem[c.i]}
+  [784,1046].forEach((n,k)=>setTimeout(()=>snd(n,.12,'triangle'),k*80));hud();if(cur.ok.every(x=>x))return win();save();botNext()}
+ else{lock=true;setTimeout(()=>{a.b.classList.remove('up');c.b.classList.remove('up');a.b.setAttribute('aria-label','Carte cachée');c.b.setAttribute('aria-label','Carte cachée');open=[];lock=false;if(cur.mode!=='solo'){cur.turn=1-cur.turn;hud()}save();botNext()},850);hud()}}
 function win(){cur.done=1;const n=PAIRS[cur.level-1];let msg;
  if(cur.mode==='solo'){const st=cur.moves<=Math.ceil(n*1.5)?3:cur.moves<=Math.ceil(n*2.2)?2:1;P.stars[cur.level-1]=Math.max(P.stars[cur.level-1]||0,st);if(cur.level===P.unl&&P.unl<10)P.unl++;
   msg=`<span style="font-size:40px;color:#ffd43b">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span><br>Bravo ! ${cur.moves} coups.`+(st<3?`<br>Pour 3 étoiles : ${Math.ceil(n*1.5)} coups ou moins.`:'');try{NWF.submit(total())}catch(e){}}
+ else if(cur.mode==='ordi'){const[a,b]=cur.sc;msg=a===b?`Égalité ${a} à ${b} ! 🤝`:a>b?`🏆 Tu bats l'ordi ${a} à ${b} !`:`🤖 L'ordi gagne ${b} à ${a}. Revanche ?`}
  else{const[a,b]=cur.sc;msg=a===b?`Égalité ${a} à ${b} ! 🤝`:`🏆 Le joueur ${a>b?1:2} gagne ${Math.max(a,b)} à ${Math.min(a,b)} !`}
  save();setTimeout(()=>{[523,659,784,1046,1318].forEach((x,k)=>setTimeout(()=>snd(x,.15,'triangle'),k*90));$('ot').textContent='🎉 Gagné !';$('op').innerHTML=msg;menu();$('over').classList.remove('hide')},600)}
 }
@@ -177,11 +184,11 @@ function win(){cur.done=1;const n=PAIRS[cur.level-1];let msg;
 
   /* ---------- prénoms ---------- */
   function cleanName(s){
-    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
-    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+    s = String(s || '').normalize('NFC').replace(/\s+/g, ' ').replace(/[^\p{L}\-' ]/gu, '').replace(/ +/g, ' ').replace(/^[-' ]+|[-' ]+$/g, '').slice(0, 20).trim();
+    return s.split(' ').map(w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr')).join(' ');
   }
   function keyOf(name){
-    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+    return cleanName(name).toLowerCase().replace(/ /g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
   }
   const better = (a, b) => b == null || (LOWER ? a < b : a > b);
 
@@ -285,12 +292,14 @@ function win(){cur.done=1;const n=PAIRS[cur.level-1];let msg;
     if (pending){ const p = pending; pending = null; record(p.score, p.board); }
   }
   function duMenu(){
-    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const m = /^#j((?:[0-9a-f]{4}){2,20})$/.exec(location.hash); if (!m) return;
     const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
     devient(n); addPlayer(n); noteJoueur();
   }
   duMenu(); addEventListener('hashchange', duMenu);
+  // Sur le site : pas de prénom, pas de jeu. On retourne au menu, qui le demande.
+  if (!me && /^http/.test(location.protocol) && /\/jeux\/[^\/]+\.html$/.test(location.pathname)) location.replace('../');
   ready.then(async () => {
     if (me || mode !== 'db') return;
     const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
@@ -308,7 +317,7 @@ function win(){cur.done=1;const n=PAIRS[cur.level-1];let msg;
       <p class="small" id="nwf-pend" hidden></p>
       <div class="nwf-chips" id="nwf-chips"></div>
       <h3>Nouveau joueur</h3>
-      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <div class="row"><input id="nwf-in" maxlength="20" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
       <p class="small">Juste ton prénom, pas de nom de famille.</p>
       <p class="err" id="nwf-err"></p>
       <h3>🏆 Classement de la famille</h3>
@@ -326,6 +335,7 @@ function win(){cur.done=1;const n=PAIRS[cur.level-1];let msg;
     $('nwf-ok').onclick = () => choose($('nwf-in').value, true);
     $('nwf-in').addEventListener('keydown', e => { if (e.key === 'Enter') choose($('nwf-in').value, true); });
     renderPill();
+    
   }
   function renderPill(){ $('nwf-pill').textContent = me ? '👤 ' + me + ' · 🏆' : '👤 Qui joue ?'; }
   let toastT;
@@ -347,7 +357,6 @@ function win(){cur.done=1;const n=PAIRS[cur.level-1];let msg;
   async function choose(raw, isNew){
     const n = cleanName(raw);
     if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
-    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
     me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
     $('nwf-in').value = ''; $('nwf-err').textContent = '';
     renderPill();

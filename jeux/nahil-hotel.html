@@ -32,6 +32,24 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:
 #plan h2{margin:0;color:var(--gold);font-size:28px}
 .go:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
+<style id="nw-responsive">
+/* Adaptation téléphone, tablette, ordinateur */
+@media (max-width:420px){header{gap:8px}header h1{font-size:18px!important}}
+@media (max-height:700px),(max-width:600px){
+  .over{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;transform:none!important;border-radius:0!important;margin:0!important;overflow-y:auto!important;justify-content:safe center!important;align-items:safe center;z-index:60!important}
+  .over>*{flex-shrink:0}
+}
+@media (max-height:500px){
+  header{padding-top:4px!important;padding-bottom:2px!important}header h1{font-size:18px!important}
+  .help,body>footer{display:none!important}
+  .score{padding:2px 12px!important}
+  .over{padding:10px 16px!important;gap:8px!important}
+  .over h2{font-size:26px!important;margin:0!important}
+  .over p,.over li{font-size:15px!important}
+  .over p,.over ul{max-width:62ch!important}
+  .over canvas{max-height:28vh;width:auto!important}
+}
+</style>
 </head>
 <body>
 <canvas id="cv" aria-label="L'hôtel vu de dessus"></canvas>
@@ -425,11 +443,11 @@ hud();requestAnimationFrame(loop);
 
   /* ---------- prénoms ---------- */
   function cleanName(s){
-    s = String(s || '').normalize('NFC').replace(/[^\p{L}\-']/gu, '').replace(/^[-']+|[-']+$/g, '').slice(0, 15);
-    return s ? s.charAt(0).toLocaleUpperCase('fr') + s.slice(1).toLocaleLowerCase('fr') : '';
+    s = String(s || '').normalize('NFC').replace(/\s+/g, ' ').replace(/[^\p{L}\-' ]/gu, '').replace(/ +/g, ' ').replace(/^[-' ]+|[-' ]+$/g, '').slice(0, 20).trim();
+    return s.split(' ').map(w => w.charAt(0).toLocaleUpperCase('fr') + w.slice(1).toLocaleLowerCase('fr')).join(' ');
   }
   function keyOf(name){
-    return cleanName(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
+    return cleanName(name).toLowerCase().replace(/ /g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '') || '';
   }
   const better = (a, b) => b == null || (LOWER ? a < b : a > b);
 
@@ -533,12 +551,14 @@ hud();requestAnimationFrame(loop);
     if (pending){ const p = pending; pending = null; record(p.score, p.board); }
   }
   function duMenu(){
-    const m = /^#j((?:[0-9a-f]{4}){2,15})$/.exec(location.hash); if (!m) return;
+    const m = /^#j((?:[0-9a-f]{4}){2,20})$/.exec(location.hash); if (!m) return;
     const n = cleanName(m[1].replace(/.{4}/g, h => String.fromCharCode(parseInt(h, 16)))); if (n.length < 2) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
     devient(n); addPlayer(n); noteJoueur();
   }
   duMenu(); addEventListener('hashchange', duMenu);
+  // Sur le site : pas de prénom, pas de jeu. On retourne au menu, qui le demande.
+  if (!me && /^http/.test(location.protocol) && /\/jeux\/[^\/]+\.html$/.test(location.pathname)) location.replace('../');
   ready.then(async () => {
     if (me || mode !== 'db') return;
     const s = await db.collection('joueurs').doc('dernier_joueur').get(), n = s.exists ? cleanName(s.data().dernier) : '';
@@ -556,7 +576,7 @@ hud();requestAnimationFrame(loop);
       <p class="small" id="nwf-pend" hidden></p>
       <div class="nwf-chips" id="nwf-chips"></div>
       <h3>Nouveau joueur</h3>
-      <div class="row"><input id="nwf-in" maxlength="15" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
+      <div class="row"><input id="nwf-in" maxlength="20" autocomplete="off" placeholder="Ton prénom" aria-label="Ton prénom"><button class="go" type="button" id="nwf-ok">C'est moi !</button></div>
       <p class="small">Juste ton prénom, pas de nom de famille.</p>
       <p class="err" id="nwf-err"></p>
       <h3>🏆 Classement de la famille</h3>
@@ -595,7 +615,6 @@ hud();requestAnimationFrame(loop);
   async function choose(raw, isNew){
     const n = cleanName(raw);
     if (!n || n.length < 2){ $('nwf-err').textContent = 'Écris ton prénom (2 lettres minimum).'; return; }
-    if (isNew && /\s/.test(String(raw).trim())){ $('nwf-err').textContent = 'Juste le prénom, sans espace.'; return; }
     me = n; noteJoueur(); try { localStorage.setItem(LS_ME, me); } catch(e){}
     $('nwf-in').value = ''; $('nwf-err').textContent = '';
     renderPill();
